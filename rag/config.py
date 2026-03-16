@@ -1,48 +1,33 @@
 # RAG Configuration
 
 import os
-from pathlib import Path
 from dotenv import load_dotenv
+from config.paths import (
+    PROJECT_ROOT,
+    DATA_DIR,
+    DOCUMENTS_DIR,
+    FTI_CHUNKS,
+    INSTAGRAM_CHUNKS,
+    DOCUMENT_CHUNKS,
+    GLOSSARY_CHUNKS,
+    resolve_embed_model,
+)
 
-# Paths
-PROJECT_ROOT = Path(__file__).resolve().parents[1]
 ENV_PATH = PROJECT_ROOT / ".env"
 
 if ENV_PATH.exists():
     load_dotenv(ENV_PATH, override=True)
 
 # Data
-_data_dir_env = os.getenv("DATA_DIR", "").strip()
-DATA_DIR = Path(_data_dir_env) if _data_dir_env else PROJECT_ROOT / "preprocessing" / "data"
-if not DATA_DIR.is_absolute():
-    DATA_DIR = PROJECT_ROOT / DATA_DIR
-DATA_DIR = DATA_DIR.resolve()
-
-DOCUMENTS_DIR = PROJECT_ROOT / "preprocessing" / "documents"
-FTI_CHUNKS_JSON = DATA_DIR / "fti_chunks.json"
-INSTAGRAM_CHUNKS_JSON = DATA_DIR / "instagram_chunks.json"
-DOCUMENT_CHUNKS_JSON = DATA_DIR / "document_chunks.json"
-GLOSSARY_CHUNKS_JSON = DATA_DIR / "glossary_chunk.json"
+FTI_CHUNKS_JSON = FTI_CHUNKS
+INSTAGRAM_CHUNKS_JSON = INSTAGRAM_CHUNKS
+DOCUMENT_CHUNKS_JSON = DOCUMENT_CHUNKS
+GLOSSARY_CHUNKS_JSON = GLOSSARY_CHUNKS
 
 # Embedding
 EMBED_PROVIDER = os.getenv("EMBED_PROVIDER", "local").lower()  # local or openrouter
 EMBED_MODEL = os.getenv("EMBED_MODEL", "intfloat/multilingual-e5-large")
-
-def _resolve_local_embed_model() -> str:
-    """Resolve local embedding model."""
-    local_path = PROJECT_ROOT / "models" / "paraphrase-multilingual-MiniLM-L12-v2"
-    if local_path.exists():
-        return str(local_path)
-    
-    env_model = EMBED_MODEL
-    if env_model:
-        if Path(env_model).exists():
-            return env_model
-        return env_model  # HuggingFace ID
-    
-    return "intfloat/multilingual-e5-small"
-
-LOCAL_EMBED_MODEL = _resolve_local_embed_model()
+LOCAL_EMBED_MODEL = resolve_embed_model(PROJECT_ROOT, EMBED_MODEL)
 
 # LLM
 LLM_PROVIDER = os.getenv("LLM_PROVIDER", "ollama").lower()
@@ -179,3 +164,36 @@ def validate_config() -> bool:
         return False
     
     return True
+
+
+def print_config() -> None:
+    """Ringkasan konfigurasi aktif untuk debugging startup."""
+    print("=" * 70)
+    print("FTI RAG SYSTEM - CONFIGURATION")
+    print("=" * 70)
+    print(f"Project Root: {PROJECT_ROOT}")
+    print(f"Data Directory: {DATA_DIR}")
+    print(f"Documents Directory: {DOCUMENTS_DIR}")
+    print()
+    print(f"LLM Provider: {LLM_PROVIDER.upper()}")
+    if LLM_PROVIDER == "ollama":
+        print(f"  Model: {OLLAMA_MODEL}")
+        print(f"  Fallbacks: {', '.join(OLLAMA_FALLBACKS) if OLLAMA_FALLBACKS else '-'}")
+    elif LLM_PROVIDER == "gemini":
+        print(f"  Model: {GEMINI_MODEL}")
+        print(f"  API Key Set: {'yes' if GEMINI_API_KEY else 'no'}")
+    else:
+        print(f"  Model: {OPENROUTER_MODEL}")
+        print(f"  API Key Set: {'yes' if OPENROUTER_API_KEY else 'no'}")
+    print()
+    print(f"Embedding Provider: {EMBED_PROVIDER}")
+    print(f"Embedding Model: {EMBED_MODEL}")
+    print(f"Resolved Local Embed Model: {LOCAL_EMBED_MODEL}")
+    print()
+    print("Retrieval:")
+    print(f"  Top-K Retrieve: {TOPK_RETRIEVE}")
+    print(f"  Top-K Rerank: {TOPK_RERANK}")
+    print(f"  Min Score: {MIN_SCORE_THRESHOLD}")
+    print(f"  Semantic Weight: {SEMANTIC_WEIGHT}")
+    print(f"  Lexical Weight: {LEXICAL_WEIGHT}")
+    print("=" * 70)

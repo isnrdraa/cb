@@ -1,13 +1,18 @@
 """
 Centralized path definitions untuk seluruh project Chatbot FTI
 """
+import os
 from pathlib import Path
 
 # Project root = folder div/
 PROJECT_ROOT = Path(__file__).resolve().parents[1]
 
 # ── Data directory ──────────────────────────────────────────
-DATA_DIR = PROJECT_ROOT / "preprocessing" / "data"
+_data_dir_env = os.getenv("DATA_DIR", "").strip()
+DATA_DIR = Path(_data_dir_env) if _data_dir_env else PROJECT_ROOT / "preprocessing" / "data"
+if not DATA_DIR.is_absolute():
+    DATA_DIR = PROJECT_ROOT / DATA_DIR
+DATA_DIR = DATA_DIR.resolve()
 
 # ── Scraper outputs ─────────────────────────────────────────
 FTI_SCRAPED     = DATA_DIR / "fti_scraped.json"
@@ -26,3 +31,20 @@ FTI_BERITA_CHUNKS   = DATA_DIR / "fti_berita_chunks.json"
 DOCUMENTS_DIR   = PROJECT_ROOT / "preprocessing" / "documents"
 DOCUMENT_CHUNKS = DATA_DIR / "document_chunks.json"
 GLOSSARY_CHUNKS = DATA_DIR / "glossary_chunk.json"
+
+
+def resolve_embed_model(project_root: Path | None = None, env_model: str = "") -> str:
+    """Resolve local embedding model path or return provider/model ID as-is."""
+    root = project_root or PROJECT_ROOT
+    local_path = root / "models" / "paraphrase-multilingual-MiniLM-L12-v2"
+    if local_path.exists():
+        return str(local_path)
+
+    env_model = (env_model or "").strip()
+    if env_model:
+        env_path = Path(env_model)
+        if env_path.exists():
+            return str(env_path)
+        return env_model
+
+    return "intfloat/multilingual-e5-small"
