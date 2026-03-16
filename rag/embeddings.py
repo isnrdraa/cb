@@ -2,16 +2,15 @@ import hashlib
 import logging
 from io import StringIO
 from contextlib import redirect_stderr, redirect_stdout
-from typing import List, Optional
+from typing import Any, List, Optional
 
 import numpy as np
-from sentence_transformers import SentenceTransformer
 
 from rag import config as cfg
 
 logger = logging.getLogger(__name__)
 
-EMBEDDER: Optional[SentenceTransformer] = None
+EMBEDDER: Optional[Any] = None
 EMBED_DIM: Optional[int] = None
 
 EMBEDDINGS_CACHE_DIR = cfg.DATA_DIR
@@ -109,7 +108,7 @@ def get_single_embedding(text: str) -> np.ndarray:
     return EMBEDDER.encode([text], normalize_embeddings=True)
 
 
-def _compute_data_hash(texts: List[str], model_name: str) -> str:
+def compute_data_hash(texts: List[str], model_name: str) -> str:
     h = hashlib.sha256()
     h.update(model_name.encode("utf-8"))
     h.update(str(len(texts)).encode("utf-8"))
@@ -149,6 +148,7 @@ def initialize_local_embedder():
     global EMBEDDER
 
     if EMBEDDER is None:
+        from sentence_transformers import SentenceTransformer
         with redirect_stdout(StringIO()), redirect_stderr(StringIO()):
             EMBEDDER = SentenceTransformer(cfg.LOCAL_EMBED_MODEL)
     return EMBEDDER

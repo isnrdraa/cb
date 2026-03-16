@@ -2,7 +2,6 @@
 
 import time
 import logging
-import threading
 from typing import List, Dict, Optional
 
 import faiss
@@ -13,34 +12,22 @@ from rag.context import build_context, build_sources_list
 from rag.data_loader import load_all_data
 from rag import embeddings as emb
 from rag.llm import call_llm
+from rag import runtime
 from rag.retrieval import (
-    expand_query,
-    extract_keywords,
     hybrid_retrieve as _hybrid_retrieve,
     is_role_query,
     is_visi_misi_query,
-    lexical_score,
-    role_relevance_boost,
     semantic_search as _semantic_search,
 )
 
 # Logger
 logger = logging.getLogger(__name__)
 
-# Global State
-CORPUS: List[Dict] = []
-INDEX: Optional[faiss.Index] = None
-
-# RLock melindungi CORPUS + INDEX dari race condition saat background rebuild
-_INDEX_LOCK = threading.RLock()
-
 QUERY_CACHE = QueryCache(cfg.CACHE_MAX_SIZE, cfg.CACHE_TTL_SECONDS) if cfg.ENABLE_QUERY_CACHE else None
 
 def build_index(force_rebuild: bool = False):
-    global CORPUS, INDEX
-
-    with _INDEX_LOCK:
-        if not force_rebuild and INDEX is not None:
+    with runtime.INDEX_LOCK:
+        if not force_rebuild and runtime.INDEX is not None:
             return
 
         new_corpus = load_all_data()
@@ -51,7 +38,7 @@ def build_index(force_rebuild: bool = False):
 
         if cfg.EMBED_PROVIDER == "openrouter":
             model_name = cfg.EMBED_MODEL
-            data_hash = emb._compute_data_hash(texts, model_name)
+            data_hash = emb.compute_data_hash(texts, model_name)
 
             # Try loading from cache first
             if not force_rebuild:
@@ -63,10 +50,8 @@ def build_index(force_rebuild: bool = False):
                     faiss.normalize_L2(embeddings)
                     new_index = faiss.IndexFlatIP(embeddings.shape[1])
                     new_index.add(embeddings)
-                    # Atomic swap — hindari window dimana CORPUS baru tapi INDEX lama
-                    CORPUS = new_corpus
-                    INDEX = new_index
-                    logger.info(f"Index built from cache: {len(CORPUS)} docs (0 API calls)")
+                    runtime.swap_index(new_corpus, new_index)
+                    logger.info(f"Index built from cache: {len(runtime.CORPUS)} docs (0 API calls)")
                     return
 
             # Cache miss or force rebuild — call API
@@ -101,26 +86,21 @@ def build_index(force_rebuild: bool = False):
 
         new_index = faiss.IndexFlatIP(embeddings.shape[1])
         new_index.add(embeddings)
-        # Atomic swap di bawah lock
-        CORPUS = new_corpus
-        INDEX = new_index
-        logger.info(f"Index built: {len(CORPUS)} docs")
+        runtime.swap_index(new_corpus, new_index)
+        logger.info(f"Index built: {len(runtime.CORPUS)} docs")
 
 
 def semantic_search(query: str, top_k: int) -> Dict[int, float]:
-    with _INDEX_LOCK:
-        if INDEX is None:
+    corpus_snapshot, index_snapshot = runtime.get_snapshot()
+    if index_snapshot is None:
             return {}
-        return _semantic_search(query, top_k, CORPUS, INDEX)
+    return _semantic_search(query, top_k, corpus_snapshot, index_snapshot)
 
 
 def hybrid_retrieve(query: str, top_k: Optional[int] = None) -> List[Dict]:
-    with _INDEX_LOCK:
-        if not CORPUS or INDEX is None:
-            return []
-        corpus_snapshot = CORPUS
-        index_snapshot = INDEX
-
+    corpus_snapshot, index_snapshot = runtime.get_snapshot()
+    if not corpus_snapshot or index_snapshot is None:
+        return []
     return _hybrid_retrieve(query, corpus_snapshot, index_snapshot, top_k)
 
 
