@@ -114,7 +114,7 @@ def main():
             
             except Exception as e:
                 print(f"\n[ERROR] {e}")
-                if cfg.ENABLE_LOGGING:
+                if cfg.ENABLE_PERFORMANCE_LOG:
                     import traceback
                     traceback.print_exc()
     
@@ -124,7 +124,7 @@ def main():
     
     except Exception as e:
         print(f"\n[FATAL ERROR] {e}")
-        if cfg.ENABLE_LOGGING:
+        if cfg.ENABLE_PERFORMANCE_LOG:
             import traceback
             traceback.print_exc()
         sys.exit(1)

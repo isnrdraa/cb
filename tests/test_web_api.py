@@ -1,6 +1,7 @@
 import unittest
 from unittest.mock import patch
 
+import bot.web.app as web_app_module
 from bot.web.app import app
 
 
@@ -129,6 +130,48 @@ class WebApiTestCase(unittest.TestCase):
         self.assertEqual(response.status_code, 200)
         self.assertEqual(response.get_json()["vote"], 1)
         mock_owned.assert_called_once_with(11, "web", "b-test")
+
+    @patch("bot.web.app.conv.is_conversation_owned_by_user", return_value=False)
+    def test_stream_rejects_unauthorized_chat_id(self, mock_owned):
+        response = self.client.post(
+            "/api/chat/stream",
+            json={
+                "message": "apa itu kukm",
+                "chat_id": "web_other",
+                "browser_id": "b-test",
+            },
+        )
+        self.assertEqual(response.status_code, 403)
+        self.assertEqual(response.get_json()["error"], "Unauthorized chat_id")
+        mock_owned.assert_called_once_with("web_other", "web", "b-test")
+
+    @patch("bot.web.app.conv.add_message", side_effect=[201, 202])
+    @patch("bot.web.app.conv.get_history", return_value=[])
+    @patch("bot.web.app.conv.create_new_conversation", return_value="web_stream_001")
+    def test_stream_uses_query_cache_shortcut(self, mock_create, mock_history, mock_add_message):
+        class FakeCache:
+            def get(self, query):
+                self.last_query = query
+                return {"answer": "KUKM adalah aturan kemahasiswaan.", "sources": "Sumber:\n1. KUKM"}
+
+        with patch.object(web_app_module.rag, "QUERY_CACHE", FakeCache()):
+            response = self.client.post(
+                "/api/chat/stream",
+                json={
+                    "message": "apa itu kukm",
+                    "browser_id": "b-stream",
+                },
+            )
+
+        self.assertEqual(response.status_code, 200)
+        payload = response.data.decode("utf-8")
+        self.assertIn('"type": "content"', payload)
+        self.assertIn('KUKM adalah aturan kemahasiswaan.', payload)
+        self.assertIn('"chat_id": "web_stream_001"', payload)
+        mock_create.assert_called_once_with("web", "b-stream")
+        mock_history.assert_called_once_with("web_stream_001")
+        mock_add_message.assert_any_call("web_stream_001", "user", "apa itu kukm")
+        mock_add_message.assert_any_call("web_stream_001", "assistant", "KUKM adalah aturan kemahasiswaan.")
 
 
 class WebIntegrationFlowTestCase(unittest.TestCase):

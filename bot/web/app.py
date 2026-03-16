@@ -28,7 +28,6 @@ from bot.web.services.settings_service import (
     apply_settings,
     get_current_max_tokens,
     get_current_model,
-    get_current_model_safe,
     get_current_temperature,
     load_persistent_settings,
     save_persistent_settings,
@@ -129,21 +128,6 @@ def _is_rate_limited(browser_id: str) -> bool:
     timestamps.append(now)
     return False
 
-
-DEFAULT_SETTINGS = {
-    'provider': cfg.LLM_PROVIDER,
-    'model': get_current_model_safe(cfg),
-    'temperature': cfg.OPENROUTER_TEMPERATURE if cfg.LLM_PROVIDER == 'openrouter' else (
-        cfg.GEMINI_TEMPERATURE if cfg.LLM_PROVIDER == 'gemini' else cfg.OLLAMA_TEMPERATURE),
-    'num_predict': cfg.OPENROUTER_MAX_TOKENS if cfg.LLM_PROVIDER == 'openrouter' else (
-        cfg.GEMINI_MAX_TOKENS if cfg.LLM_PROVIDER == 'gemini' else cfg.OLLAMA_NUM_PREDICT),
-    'num_ctx': cfg.OLLAMA_NUM_CTX,
-    'topk_retrieve': cfg.TOPK_RETRIEVE,
-    'topk_rerank': cfg.TOPK_RERANK,
-    'min_score': cfg.MIN_SCORE_THRESHOLD,
-    'max_context': cfg.MAX_CONTEXT_CHARS,
-    'semantic_weight': cfg.SEMANTIC_WEIGHT,
-}
 
 # Routes
 register_public_routes(
