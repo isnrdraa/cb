@@ -229,9 +229,9 @@ def run_startup_checks():
 
 
 if __name__ == '__main__':
-    print("[Web] Initializing RAG system...")
+    app_logger.info("Initializing RAG system...")
     rag.initialize()
-    print("[Web] RAG ready!")
+    app_logger.info("RAG ready")
 
     # Load persistent settings
     load_persistent_settings(cfg)

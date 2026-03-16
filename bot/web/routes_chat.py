@@ -94,7 +94,7 @@ def register_chat_routes(app, request, jsonify, session, rag, cfg, conv, get_cur
                         result = cursor.fetchone()
                         if result:
                             user_query = result['content']
-                            print(f"[Vote] Downvote: '{user_query[:50]}...'")
+                            logger.info("message_downvoted message_id=%s query=%r", message_id, user_query[:80])
                 conn.commit()
             finally:
                 conn.close()
@@ -138,7 +138,6 @@ def register_chat_routes(app, request, jsonify, session, rag, cfg, conv, get_cur
             log_eval_event(query, result, extra={"ground_truth": ground_truth, "intent": intent, "status": "success"})
             return jsonify(build_chat_response(result, chat_id, get_current_model()))
         except Exception as e:
-            print(f"[Web] Error: {e}")
             logger.error("chat_fallback error_category=%s message=%s", type(e).__name__, e)
             log_eval_event(query, {"answer": "", "retrieved_docs": [], "time_ms": int((time.time() - req_start) * 1000) if 'req_start' in locals() else 0, "retrieval_ms": 0, "llm_ms": 0}, extra={"ground_truth": ground_truth, "intent": intent, "status": "error"})
             return jsonify({'error': str(e)}), 500

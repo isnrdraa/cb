@@ -1,4 +1,5 @@
 import json
+import logging
 import re
 import sys
 import threading
@@ -6,6 +7,8 @@ import time
 from pathlib import Path
 
 from rag import runtime
+
+logger = logging.getLogger("fti_web.documents")
 
 
 def create_document_state():
@@ -50,7 +53,7 @@ def register_document_routes(app, request, jsonify, require_admin_api, rag, cfg,
                     for idx, text in enumerate(chunks):
                         all_chunks.append({'id': make_id(f'doc_{path.name}_{idx}', text), 'source': str(path), 'title': path.stem, 'chunk_index': idx, 'text': text, 'metadata': {'type': 'document', 'ext': ext, 'file': path.name}})
                 except Exception as ex:
-                    print(f"[DocMgr] Gagal proses {path.name}: {ex}")
+                    logger.warning("document_ingest_failed file=%s error=%s", path.name, ex)
                 pct = 10 + int((i + 1) / total * 50)
                 with state["ingest_lock"]:
                     state["ingest_status"].update({'progress': pct, 'message': f'Mengekstrak ({i+1}/{len(files)})...'})
@@ -62,9 +65,11 @@ def register_document_routes(app, request, jsonify, require_admin_api, rag, cfg,
             rag.build_index(force_rebuild=True)
             corpus, _ = runtime.get_snapshot()
             corpus_size = len(corpus)
+            logger.info("document_ingest_complete files=%s chunks=%s docs=%s", len(files), len(all_chunks), corpus_size)
             with state["ingest_lock"]:
                 state["ingest_status"].update({'running': False, 'progress': 100, 'message': f'Selesai! {len(all_chunks)} chunk dari {len(files)} file diindeks.', 'last_result': 'ok', 'docs_count': corpus_size})
         except Exception as e:
+            logger.error("document_ingest_error error=%s", e)
             with state["ingest_lock"]:
                 state["ingest_status"].update({'running': False, 'progress': 0, 'message': f'Error: {e}', 'last_result': 'error', 'last_error': str(e)})
 

@@ -1,10 +1,13 @@
 import json
+import logging
 import os
 import sys
 import threading
 
 from rag import embeddings as emb
 from rag import runtime
+
+logger = logging.getLogger("fti_web.maintenance")
 
 
 def register_maintenance_routes(app, request, jsonify, require_admin_api, rag, eval_log_json, sync_labeled_from_logs):
@@ -18,7 +21,7 @@ def register_maintenance_routes(app, request, jsonify, require_admin_api, rag, e
                 try:
                     os.execv(sys.executable, [sys.executable, *sys.argv])
                 except Exception as ex:
-                    print(f"[Web] Restart fallback (exit): {ex}")
+                    logger.warning("restart_exec_failed error=%s", ex)
                     os._exit(0)
 
             threading.Thread(target=delayed_restart, daemon=True).start()
@@ -36,6 +39,7 @@ def register_maintenance_routes(app, request, jsonify, require_admin_api, rag, e
             rag.build_index(force_rebuild=True)
             corpus, _ = runtime.get_snapshot()
             corpus_size = len(corpus)
+            logger.info("cache_rebuilt total_docs=%s", corpus_size)
             return jsonify({'status': 'ok', 'message': f'Cache dihapus dan index dibangun ulang ({corpus_size} dokumen)', 'total_docs': corpus_size})
         except Exception as e:
             return jsonify({'error': str(e)}), 500
@@ -73,7 +77,7 @@ def register_maintenance_routes(app, request, jsonify, require_admin_api, rag, e
             try:
                 sync_labeled_from_logs(logs)
             except Exception as e:
-                print(f"[EvalLog] Warning: gagal sync labeled setelah update_ground_truth: {e}")
+                logger.warning("eval_ground_truth_sync_failed error=%s", e)
             return jsonify({'status': 'ok', 'message': 'Ground truth updated successfully', 'updated_entry': {'query': query or timestamp, 'ground_truth': ground_truth}})
         except Exception as e:
             return jsonify({'error': str(e)}), 500

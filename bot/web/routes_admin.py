@@ -1,4 +1,8 @@
+import logging
+
 from bot.web.services.admin_service import build_settings_payload, build_stats_payload
+
+logger = logging.getLogger("fti_web.admin")
 
 
 def register_admin_routes(app, request, jsonify, cfg, rag, conv, require_admin_api, is_admin_logged_in, apply_settings, save_persistent_settings, get_current_model, get_current_temperature, get_current_max_tokens):
@@ -59,11 +63,18 @@ def register_admin_routes(app, request, jsonify, cfg, rag, conv, require_admin_a
             apply_settings(data)
             save_data = build_settings_payload(cfg, get_current_model, get_current_temperature, get_current_max_tokens)
             save_persistent_settings(save_data)
-            print(f"[Web] Settings updated & saved:")
-            print(f"      Provider: {cfg.LLM_PROVIDER} | Model: {get_current_model()}")
-            print(f"      Temp: {get_current_temperature()} | MaxTokens: {get_current_max_tokens()}")
-            print(f"      TopK: {cfg.TOPK_RETRIEVE}/{cfg.TOPK_RERANK} | MinScore: {cfg.MIN_SCORE_THRESHOLD}")
-            print(f"      Weights: Sem={cfg.SEMANTIC_WEIGHT} / Lex={cfg.LEXICAL_WEIGHT}")
+            logger.info(
+                "settings_updated provider=%s model=%s temperature=%s max_tokens=%s topk=%s/%s min_score=%s semantic_weight=%s lexical_weight=%s",
+                cfg.LLM_PROVIDER,
+                get_current_model(),
+                get_current_temperature(),
+                get_current_max_tokens(),
+                cfg.TOPK_RETRIEVE,
+                cfg.TOPK_RERANK,
+                cfg.MIN_SCORE_THRESHOLD,
+                cfg.SEMANTIC_WEIGHT,
+                cfg.LEXICAL_WEIGHT,
+            )
             return jsonify({'status': 'ok', 'settings': save_data})
         return jsonify(build_settings_payload(cfg, get_current_model, get_current_temperature, get_current_max_tokens))
 
