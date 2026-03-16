@@ -1,0 +1,33 @@
+def build_settings_payload(cfg, get_current_model, get_current_temperature, get_current_max_tokens) -> dict:
+    return {
+        "provider": cfg.LLM_PROVIDER,
+        "model": get_current_model(),
+        "temperature": get_current_temperature(),
+        "num_predict": get_current_max_tokens(),
+        "num_ctx": cfg.OLLAMA_NUM_CTX,
+        "topk_retrieve": cfg.TOPK_RETRIEVE,
+        "topk_rerank": cfg.TOPK_RERANK,
+        "min_score": cfg.MIN_SCORE_THRESHOLD,
+        "max_context": cfg.MAX_CONTEXT_CHARS,
+        "semantic_weight": cfg.SEMANTIC_WEIGHT,
+    }
+
+
+def build_stats_payload(rag) -> dict:
+    corpus = getattr(rag, "CORPUS", [])
+    cache = getattr(rag, "QUERY_CACHE", None)
+    return {
+        "total_docs": len(corpus),
+        "cache_size": len(cache.cache) if cache else 0,
+        "cache_max": cache.max_size if cache else 0,
+    }
+
+
+def build_startup_summary(cfg, rag, get_current_model) -> list[str]:
+    return [
+        f"  LLM Provider : {cfg.LLM_PROVIDER}",
+        f"  LLM Model    : {get_current_model()}",
+        f"  Embed Provider: {cfg.EMBED_PROVIDER}",
+        f"  Embed Model  : {cfg.EMBED_MODEL}",
+        f"  Documents    : {len(getattr(rag, 'CORPUS', []))}",
+    ]

@@ -38,7 +38,7 @@ class WebApiTestCase(unittest.TestCase):
         self.assertEqual(response.get_json()["error"], "Unauthorized chat_id")
         mock_owned.assert_called_once_with("web_other", "web", "b-test")
 
-    @patch("bot.web.app.log_eval_event")
+    @patch("bot.web.routes_chat.log_eval_event")
     @patch("bot.web.app.conv.add_message")
     @patch("bot.web.app.rag.answer_query_with_history")
     @patch("bot.web.app.conv.get_history", return_value=[])
@@ -139,7 +139,7 @@ class WebIntegrationFlowTestCase(unittest.TestCase):
     @patch("bot.web.app.conv.get_connection")
     @patch("bot.web.app.conv.is_message_owned_by_user", return_value=True)
     @patch("bot.web.app.conv.get_full_history_owned")
-    @patch("bot.web.app.log_eval_event")
+    @patch("bot.web.routes_chat.log_eval_event")
     @patch("bot.web.app.conv.add_message")
     @patch("bot.web.app.rag.answer_query_with_history")
     @patch("bot.web.app.conv.get_history", return_value=[])
