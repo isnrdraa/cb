@@ -3,6 +3,9 @@ import os
 import sys
 import threading
 
+from rag import embeddings as emb
+from rag import runtime
+
 
 def register_maintenance_routes(app, request, jsonify, require_admin_api, rag, eval_log_json, sync_labeled_from_logs):
     @app.route('/api/server/restart', methods=['POST'])
@@ -27,11 +30,12 @@ def register_maintenance_routes(app, request, jsonify, require_admin_api, rag, e
     @require_admin_api
     def rebuild_cache():
         try:
-            cache_file = getattr(rag.emb, 'EMBEDDINGS_CACHE_FILE', None) if hasattr(rag, 'emb') else None
+            cache_file = emb.EMBEDDINGS_CACHE_FILE
             if cache_file and cache_file.exists():
                 cache_file.unlink()
             rag.build_index(force_rebuild=True)
-            corpus_size = len(getattr(rag, 'CORPUS', []))
+            corpus, _ = runtime.get_snapshot()
+            corpus_size = len(corpus)
             return jsonify({'status': 'ok', 'message': f'Cache dihapus dan index dibangun ulang ({corpus_size} dokumen)', 'total_docs': corpus_size})
         except Exception as e:
             return jsonify({'error': str(e)}), 500
