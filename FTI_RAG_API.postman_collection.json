@@ -2,7 +2,7 @@
   "info": {
     "_postman_id": "7d8d6d3e-2c4b-4b5f-b6a0-fti-rag-api-collection",
     "name": "FTI RAG API",
-    "description": "Postman collection untuk API backend web FTI RAG Assistant. Jalankan folder Quick Start dari atas ke bawah untuk flow user yang paling umum. Endpoint admin memerlukan login terlebih dahulu melalui /api/admin/login agar session cookie tersimpan di Postman.",
+    "description": "Postman collection untuk API backend web FTI RAG Assistant. Jalankan folder Quick Start dari atas ke bawah untuk flow user yang paling umum. Endpoint admin memerlukan login terlebih dahulu melalui /api/admin/login agar session cookie tersimpan di Postman. Gunakan file environment pendamping FTI_RAG_API.postman_environment.json untuk nilai base_url, browser_id, dan kredensial admin.",
     "schema": "https://schema.getpostman.com/json/collection/v2.1.0/collection.json"
   },
   "variable": [
@@ -195,6 +195,58 @@
               ]
             },
             "description": "Memberi vote ke jawaban assistant terakhir yang sebelumnya didapat dari Get Session Messages."
+          }
+        }
+      ]
+    },
+    {
+      "name": "Error Cases",
+      "description": "Contoh request untuk melihat error ownership dan validasi yang paling umum.",
+      "item": [
+        {
+          "name": "Chat Unauthorized chat_id",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"message\": \"apa itu kukm\",\n  \"chat_id\": \"web_bukan_milik_saya\",\n  \"browser_id\": \"{{browser_id}}\"\n}"
+            },
+            "url": {
+              "raw": "{{base_url}}/api/chat",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "api",
+                "chat"
+              ]
+            },
+            "description": "Contoh request yang seharusnya menghasilkan 403 jika chat_id tidak dimiliki oleh browser_id ini."
+          }
+        },
+        {
+          "name": "Messages Missing browser_id",
+          "request": {
+            "method": "GET",
+            "url": {
+              "raw": "{{base_url}}/api/sessions/{{chat_id}}/messages",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "api",
+                "sessions",
+                "{{chat_id}}",
+                "messages"
+              ]
+            },
+            "description": "Contoh request yang seharusnya menghasilkan 400 karena browser_id tidak dikirim."
           }
         }
       ]

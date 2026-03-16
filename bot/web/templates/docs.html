@@ -240,6 +240,10 @@
                 <ul class="docs-submenu">
                     <li><a href="#tech-flow">Alur Kerja End-to-End</a></li>
                     <li><a href="#tech-identifiers">Alur Identitas & Ownership Check</a></li>
+                    <li><a href="#tech-structure">Struktur Folder Baru</a></li>
+                    <li><a href="#tech-testing">Menjalankan Test</a></li>
+                    <li><a href="#tech-docops">Menambah Dokumen</a></li>
+                    <li><a href="#tech-debug">Debug Ownership & Session</a></li>
                     <li><a href="#tech-stack">Tech Stack</a></li>
                     <li><a href="#tech-api">API Reference</a></li>
                     <li><a href="#tech-postman">Urutan Test di Postman</a></li>
@@ -332,6 +336,52 @@
                     <li>Jika cocok, request diproses. Jika tidak cocok, backend mengembalikan <span class="docs-code">403 Unauthorized</span>.</li>
                     <li>Vote pesan memakai <span class="docs-code">message_id</span>, dan kepemilikannya juga dicek lewat browser ID.</li>
                 </ol>
+
+                <h3 id="tech-structure">Struktur Folder Baru</h3>
+                <div class="docs-grid">
+                    <div class="docs-panel">
+                        <strong>RAG Engine</strong>
+                        <p><span class="docs-code">rag/</span> sekarang dipisah menjadi <span class="docs-code">core</span>, <span class="docs-code">retrieval</span>, <span class="docs-code">llm</span>, <span class="docs-code">embeddings</span>, <span class="docs-code">context</span>, dan <span class="docs-code">runtime</span>.</p>
+                    </div>
+                    <div class="docs-panel">
+                        <strong>Web Routes</strong>
+                        <p><span class="docs-code">bot/web/</span> sekarang punya modul route terpisah: public, chat, admin, documents, dan maintenance.</p>
+                    </div>
+                    <div class="docs-panel">
+                        <strong>Service Layer</strong>
+                        <p><span class="docs-code">bot/web/services/</span> menampung helper tipis supaya route handler tidak terlalu penuh dengan logika langsung.</p>
+                    </div>
+                    <div class="docs-panel">
+                        <strong>Tests</strong>
+                        <p><span class="docs-code">tests/</span> dipakai untuk smoke test engine dan test endpoint web utama.</p>
+                    </div>
+                </div>
+
+                <h3 id="tech-testing">Menjalankan Test</h3>
+                <ol class="docs-list">
+                    <li>Jalankan smoke test RAG: <span class="docs-code">python -m unittest tests.test_rag_smoke -v</span></li>
+                    <li>Jalankan test endpoint web: <span class="docs-code">python -m unittest tests.test_web_api -v</span></li>
+                    <li>Jalankan semuanya sekaligus: <span class="docs-code">python -m unittest tests.test_rag_smoke tests.test_web_api -v</span></li>
+                    <li>Untuk cek syntax cepat setelah refactor, gunakan <span class="docs-code">python -m py_compile ...</span> pada file yang diubah.</li>
+                </ol>
+
+                <h3 id="tech-docops">Menambah Dokumen</h3>
+                <ol class="docs-list">
+                    <li>Login admin terlebih dahulu.</li>
+                    <li>Masuk ke halaman <span class="docs-code">/documents</span> atau gunakan endpoint upload di API.</li>
+                    <li>Upload file PDF/DOCX/PPTX/XLSX.</li>
+                    <li>Backend akan memproses file di background, memecah menjadi chunk, lalu membangun ulang index FAISS.</li>
+                    <li>Cek progres melalui <span class="docs-code">/api/documents/status</span>.</li>
+                </ol>
+
+                <h3 id="tech-debug">Debug Ownership & Session</h3>
+                <ul class="docs-list">
+                    <li>Cek <span class="docs-code">browser_id</span> dari browser lewat localStorage.</li>
+                    <li>Cek <span class="docs-code">chat_id</span> lewat response <span class="docs-code">/api/sessions/new</span> atau daftar sesi.</li>
+                    <li>Cek <span class="docs-code">message_id</span> lewat <span class="docs-code">/api/sessions/&lt;chat_id&gt;/messages</span>.</li>
+                    <li>Jika muncul <span class="docs-code">Unauthorized chat_id</span>, biasanya <span class="docs-code">browser_id</span> yang dikirim tidak cocok dengan pemilik chat.</li>
+                    <li>Perhatikan header <span class="docs-code">X-Request-ID</span> untuk membantu melacak log request di server.</li>
+                </ul>
 
                 <div class="docs-grid">
                     <div class="docs-panel">
@@ -442,6 +492,7 @@
                     <li>Jalankan <span class="docs-code">Chat Fallback</span> atau <span class="docs-code">Chat Streaming</span> dengan <span class="docs-code">chat_id</span> yang baru.</li>
                     <li>Jalankan <span class="docs-code">Get Session Messages</span> untuk melihat isi chat dan mendapatkan <span class="docs-code">message_id</span>.</li>
                     <li>Gunakan <span class="docs-code">Vote Message</span> jika ingin memberi feedback ke jawaban assistant.</li>
+                    <li>Untuk admin flow, login dulu lewat <span class="docs-code">/api/admin/login</span>, lalu baru akses config, reports, documents, atau maintenance.</li>
                 </ol>
                 <p class="docs-note">
                     Jika urutannya tidak diikuti, request bisa gagal karena <span class="docs-code">chat_id</span> belum dibuat atau tidak cocok dengan <span class="docs-code">browser_id</span>.
