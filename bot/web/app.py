@@ -22,6 +22,7 @@ from flask_cors import CORS
 from rag import core as rag
 from rag import config as cfg
 from rag import conversation as conv
+from bot.web.routes_public import register_public_routes
 from tools.eval_logging import log_eval_event, sync_labeled_from_logs, EVAL_LOG_JSON
 
 # Load .env jika ada
@@ -225,55 +226,20 @@ def _apply_settings(settings: dict):
 
 
 # Routes
-
-@app.route('/')
-def index():
-    return render_template('index.html')
-
-
-@app.route('/docs')
-def docs_page():
-    return render_template('docs.html')
-
-
-@app.route('/admin/login')
-def admin_login_page():
-    if _is_admin_logged_in():
-        return redirect(url_for("settings_page"))
-    return render_template('admin_login.html')
-
-
-@app.route('/api/admin/login', methods=['POST'])
-def admin_login_api():
-    data = request.get_json(silent=True) or {}
-    username = (data.get("username") or "").strip()
-    password = (data.get("password") or "").strip()
-    if not username or not password:
-        return jsonify({"error": "Username dan password wajib diisi."}), 400
-
-    if hmac.compare_digest(username, ADMIN_USERNAME) and hmac.compare_digest(password, ADMIN_PASSWORD):
-        session["is_admin"] = True
-        return jsonify({"status": "ok"})
-    return jsonify({"error": "Kredensial admin tidak valid."}), 401
-
-
-@app.route('/api/admin/logout', methods=['POST'])
-def admin_logout_api():
-    session.pop("is_admin", None)
-    return jsonify({"status": "ok"})
-
-
-@app.route('/settings')
-@require_admin_page
-def settings_page():
-    return render_template('settings.html')
-
-
-@app.route('/reports')
-@require_admin_page
-def reports_page():
-    """Reports page."""
-    return render_template('reports.html')
+register_public_routes(
+    app=app,
+    render_template=render_template,
+    request=request,
+    jsonify=jsonify,
+    session=session,
+    redirect=redirect,
+    url_for=url_for,
+    hmac=hmac,
+    is_admin_logged_in=_is_admin_logged_in,
+    admin_username=ADMIN_USERNAME,
+    admin_password=ADMIN_PASSWORD,
+    require_admin_page=require_admin_page,
+)
 
 
 @app.route('/api/reports', methods=['GET'])
@@ -1029,13 +995,6 @@ def _run_ingest_background():
                 'last_error': str(e),
             })
         print(f"[DocMgr] ✗ Ingest gagal: {e}")
-
-
-@app.route('/documents')
-@require_admin_page
-def documents_page():
-    """Halaman manajemen dokumen RAG."""
-    return render_template('documents.html')
 
 
 @app.route('/api/documents', methods=['GET'])
