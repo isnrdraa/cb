@@ -1,0 +1,502 @@
+<!DOCTYPE html>
+<html lang="id">
+
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>UAT Reports - FTI RAG Assistant</title>
+    <meta name="description" content="User Acceptance Testing Reports - Analisis feedback dan performa bot">
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
+    <link rel="stylesheet" href="{{ url_for('static', filename='style.css') }}">
+    <style>
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+        }
+
+        html,
+        body {
+            height: 100%;
+            overflow: auto;
+        }
+
+        .reports-page {
+            min-height: 100vh;
+            background: var(--bg-primary);
+            padding-bottom: 40px;
+        }
+
+        .reports-container {
+            max-width: 1400px;
+            margin: 0 auto;
+            padding: 20px;
+        }
+
+        .reports-header {
+            background: var(--bg-secondary);
+            border: 1px solid var(--border-color);
+            border-radius: var(--radius-md);
+            padding: 24px 28px;
+            margin-bottom: 20px;
+        }
+
+        .back-link {
+            display: inline-flex;
+            align-items: center;
+            gap: 8px;
+            color: var(--accent);
+            text-decoration: none;
+            font-weight: 500;
+            font-size: 14px;
+            margin-bottom: 12px;
+            transition: opacity 0.2s;
+        }
+
+        .back-link:hover {
+            opacity: 0.7;
+        }
+
+        .reports-header h1 {
+            font-size: 28px;
+            font-weight: 700;
+            color: var(--text-primary);
+            margin: 0 0 6px 0;
+        }
+
+        .reports-header p {
+            color: var(--text-secondary);
+            margin: 0;
+            font-size: 14px;
+        }
+
+        .stats-grid {
+            display: grid;
+            grid-template-columns: repeat(auto-fit, minmax(220px, 1fr));
+            gap: 16px;
+            margin-bottom: 20px;
+        }
+
+        .stat-card {
+            background: var(--bg-secondary);
+            border: 1px solid var(--border-color);
+            border-radius: var(--radius-md);
+            padding: 24px;
+        }
+
+        .stat-label {
+            font-size: 13px;
+            color: var(--text-secondary);
+            font-weight: 500;
+            margin-bottom: 8px;
+            text-transform: uppercase;
+            letter-spacing: 0.5px;
+        }
+
+        .stat-value {
+            font-size: 36px;
+            font-weight: 700;
+            color: var(--text-primary);
+        }
+
+        .stat-value.upvote {
+            color: hsl(142, 76%, 45%);
+        }
+
+        .stat-value.downvote {
+            color: hsl(0, 84%, 60%);
+        }
+
+        .controls-bar {
+            background: var(--bg-secondary);
+            border: 1px solid var(--border-color);
+            border-radius: var(--radius-md);
+            padding: 20px 24px;
+            margin-bottom: 20px;
+        }
+
+        .controls-bar label {
+            display: block;
+            font-weight: 600;
+            color: var(--text-primary);
+            margin-bottom: 10px;
+            font-size: 14px;
+        }
+
+        .controls-bar select {
+            width: 100%;
+            max-width: 400px;
+            padding: 10px 14px;
+            border: 1px solid var(--border-color);
+            border-radius: var(--radius-sm);
+            background: var(--bg-primary);
+            color: var(--text-primary);
+            font-family: inherit;
+            font-size: 14px;
+            cursor: pointer;
+            transition: border-color 0.2s;
+        }
+
+        .controls-bar select:hover {
+            border-color: var(--accent);
+        }
+
+        .controls-bar select:focus {
+            outline: none;
+            border-color: var(--accent);
+        }
+
+        .table-container {
+            background: var(--bg-secondary);
+            border: 1px solid var(--border-color);
+            border-radius: var(--radius-md);
+            overflow: hidden;
+        }
+
+        .table-wrapper {
+            overflow-x: auto;
+        }
+
+        .data-table {
+            width: 100%;
+            border-collapse: collapse;
+        }
+
+        .data-table thead {
+            background: var(--bg-tertiary);
+            position: sticky;
+            top: 0;
+            z-index: 10;
+        }
+
+        .data-table th {
+            padding: 14px 16px;
+            text-align: left;
+            font-weight: 600;
+            font-size: 12px;
+            color: var(--text-secondary);
+            text-transform: uppercase;
+            letter-spacing: 0.5px;
+            border-bottom: 2px solid var(--border-color);
+        }
+
+        .data-table tbody tr {
+            border-bottom: 1px solid var(--border-light);
+            transition: background-color 0.15s;
+        }
+
+        .data-table tbody tr:last-child {
+            border-bottom: none;
+        }
+
+        .data-table tbody tr:hover {
+            background: var(--bg-tertiary);
+        }
+
+        .data-table td {
+            padding: 16px;
+            color: var(--text-primary);
+            font-size: 14px;
+            vertical-align: top;
+        }
+
+        .td-no {
+            width: 60px;
+            text-align: center;
+            font-weight: 600;
+            color: var(--text-muted);
+            font-size: 13px;
+        }
+
+        .td-conversation {
+            width: 140px;
+            font-family: 'Courier New', monospace;
+            font-size: 11px;
+            color: var(--text-muted);
+        }
+
+        .td-question {
+            max-width: 350px;
+            word-wrap: break-word;
+            line-height: 1.5;
+        }
+
+        .td-answer {
+            max-width: 500px;
+            word-wrap: break-word;
+            line-height: 1.5;
+        }
+
+        .td-vote {
+            width: 100px;
+            text-align: center;
+        }
+
+        .vote-badge {
+            display: inline-block;
+            padding: 6px 12px;
+            border-radius: var(--radius-sm);
+            font-weight: 600;
+            font-size: 12px;
+        }
+
+        .vote-badge.upvote {
+            background: hsl(142, 76%, 96%);
+            color: hsl(142, 76%, 40%);
+        }
+
+        .vote-badge.downvote {
+            background: hsl(0, 84%, 96%);
+            color: hsl(0, 84%, 55%);
+        }
+
+        .vote-badge.none {
+            background: var(--bg-tertiary);
+            color: var(--text-muted);
+        }
+
+        .empty-state,
+        .loading-state {
+            padding: 80px 20px;
+            text-align: center;
+            color: var(--text-secondary);
+            font-size: 15px;
+        }
+
+        @media (max-width: 768px) {
+            .reports-container {
+                padding: 12px;
+            }
+
+            .reports-header {
+                padding: 20px;
+            }
+
+            .reports-header h1 {
+                font-size: 22px;
+            }
+
+            .stats-grid {
+                grid-template-columns: repeat(2, 1fr);
+            }
+
+            .stat-value {
+                font-size: 28px;
+            }
+
+            .controls-bar select {
+                max-width: 100%;
+            }
+
+            .data-table th,
+            .data-table td {
+                padding: 12px 10px;
+                font-size: 13px;
+            }
+
+            .td-conversation,
+            .td-no {
+                display: none;
+            }
+        }
+    </style>
+</head>
+
+<body class="reports-page">
+    <div class="reports-container">
+        <div class="reports-header">
+            <a href="/" class="back-link">
+                <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                    <line x1="19" y1="12" x2="5" y2="12"></line>
+                    <polyline points="12 19 5 12 12 5"></polyline>
+                </svg>
+                Kembali ke Chat
+            </a>
+            <h1>UAT Reports</h1>
+            <p>Analisis feedback dan performa jawaban bot</p>
+        </div>
+
+        <!-- Stats -->
+        <div class="stats-grid">
+            <div class="stat-card">
+                <div class="stat-label">Total Upvotes</div>
+                <div class="stat-value upvote" id="stat-upvotes">0</div>
+            </div>
+            <div class="stat-card">
+                <div class="stat-label">Total Downvotes</div>
+                <div class="stat-value downvote" id="stat-downvotes">0</div>
+            </div>
+            <div class="stat-card">
+                <div class="stat-label">Total Responses</div>
+                <div class="stat-value" id="stat-responses">0</div>
+            </div>
+            <div class="stat-card">
+                <div class="stat-label">Conversations</div>
+                <div class="stat-value" id="stat-conversations">0</div>
+            </div>
+        </div>
+
+        <!-- Filters -->
+        <div class="controls-bar">
+            <label for="filter-conversation">Filter by Conversation</label>
+            <select id="filter-conversation">
+                <option value="">Tampilkan Semua</option>
+            </select>
+        </div>
+
+        <!-- Table -->
+        <div class="table-container">
+            <div class="loading-state" id="loading-state">
+                Memuat data...
+            </div>
+            <div class="table-wrapper" id="table-wrapper" style="display: none;">
+                <table class="data-table">
+                    <thead>
+                        <tr>
+                            <th>No</th>
+                            <th>Conversation ID</th>
+                            <th>Pertanyaan User</th>
+                            <th>Jawaban Bot</th>
+                            <th>Vote</th>
+                        </tr>
+                    </thead>
+                    <tbody id="table-body">
+                        <!-- Data -->
+                    </tbody>
+                </table>
+            </div>
+            <div class="empty-state" id="empty-state" style="display: none;">
+                Tidak ada data untuk ditampilkan
+            </div>
+        </div>
+    </div>
+
+    <script>
+        let allData = [];
+
+        async function loadReports(conversationId = '') {
+            const loadingState = document.getElementById('loading-state');
+            const tableWrapper = document.getElementById('table-wrapper');
+            const emptyState = document.getElementById('empty-state');
+
+            loadingState.style.display = 'block';
+            tableWrapper.style.display = 'none';
+            emptyState.style.display = 'none';
+
+            try {
+                const url = conversationId
+                    ? `/api/reports?conversation_id=${encodeURIComponent(conversationId)}`
+                    : '/api/reports';
+
+                const res = await fetch(url);
+                const json = await res.json();
+
+                if (!res.ok) throw new Error(json.error || 'Failed to load reports');
+
+                allData = json.data;
+
+                // Update stats
+                document.getElementById('stat-upvotes').textContent = json.stats.total_upvotes;
+                document.getElementById('stat-downvotes').textContent = json.stats.total_downvotes;
+                document.getElementById('stat-responses').textContent = json.stats.total_responses;
+                document.getElementById('stat-conversations').textContent = json.stats.total_conversations;
+
+                // Populate conversation dropdown (only if showing all)
+                if (!conversationId) {
+                    const dropdown = document.getElementById('filter-conversation');
+                    dropdown.innerHTML = '<option value="">Tampilkan Semua</option>';
+                    json.conversations.forEach(conv => {
+                        const option = document.createElement('option');
+                        option.value = conv.id;
+                        const shortId = conv.id.split('_')[1]?.substring(0, 8) || conv.id.substring(0, 12);
+                        const date = new Date(conv.created_at).toLocaleString('id-ID', {
+                            day: '2-digit',
+                            month: 'short',
+                            hour: '2-digit',
+                            minute: '2-digit'
+                        });
+                        option.textContent = `${shortId} — ${date}`;
+                        dropdown.appendChild(option);
+                    });
+                }
+
+                // Render table
+                renderTable(allData);
+
+                loadingState.style.display = 'none';
+                if (allData.length === 0) {
+                    emptyState.style.display = 'block';
+                } else {
+                    tableWrapper.style.display = 'block';
+                }
+            } catch (error) {
+                console.error('Error loading reports:', error);
+                loadingState.textContent = 'Error: ' + error.message;
+            }
+        }
+
+        function renderTable(data) {
+            const tbody = document.getElementById('table-body');
+            tbody.innerHTML = '';
+
+            data.forEach(row => {
+                const tr = document.createElement('tr');
+
+                // No
+                const tdNo = document.createElement('td');
+                tdNo.className = 'td-no';
+                tdNo.textContent = row.no;
+                tr.appendChild(tdNo);
+
+                // Conversation ID
+                const tdConv = document.createElement('td');
+                tdConv.className = 'td-conversation';
+                const shortId = row.conversation_id.split('_')[1]?.substring(0, 8) || row.conversation_id.substring(0, 12);
+                tdConv.textContent = shortId + '...';
+                tdConv.title = row.conversation_id;
+                tr.appendChild(tdConv);
+
+                // Question
+                const tdQuestion = document.createElement('td');
+                tdQuestion.className = 'td-question';
+                tdQuestion.textContent = row.question;
+                tr.appendChild(tdQuestion);
+
+                // Answer
+                const tdAnswer = document.createElement('td');
+                tdAnswer.className = 'td-answer';
+                tdAnswer.textContent = row.answer;
+                tr.appendChild(tdAnswer);
+
+                // Vote
+                const tdVote = document.createElement('td');
+                tdVote.className = 'td-vote';
+
+                let voteBadge = '';
+                if (row.vote === 1) {
+                    voteBadge = '<span class="vote-badge upvote">Upvote</span>';
+                } else if (row.vote === -1) {
+                    voteBadge = '<span class="vote-badge downvote">Downvote</span>';
+                } else {
+                    voteBadge = '<span class="vote-badge none">—</span>';
+                }
+                tdVote.innerHTML = voteBadge;
+                tr.appendChild(tdVote);
+
+                tbody.appendChild(tr);
+            });
+        }
+
+        // Event listener for conversation filter
+        document.getElementById('filter-conversation').addEventListener('change', (e) => {
+            loadReports(e.target.value);
+        });
+
+        // Load on page load
+        loadReports();
+    </script>
+</body>
+
+</html>

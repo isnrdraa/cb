@@ -1,0 +1,82 @@
+PIMPINAN DAN STRUKTUR ORGANISASI
+FAKULTAS TEKNOLOGI INFORMASI (FTI)
+UNIVERSITAS KRISTEN SATYA WACANA (UKSW) – SALATIGA
+
+=== INFORMASI UMUM ===
+Nama Fakultas: Fakultas Teknologi Informasi (FTI)
+Universitas: Universitas Kristen Satya Wacana (UKSW)
+Lokasi: Salatiga, Jawa Tengah
+
+=== PIMPINAN FAKULTAS ===
+
+Dekan Fakultas Teknologi Informasi
+Nama: Prof. Ir. Daniel H.F. Manongga, M.Sc., Ph.D.
+Jabatan: Dekan FTI UKSW
+Tugas:
+Bertanggung jawab atas pengelolaan akademik, non-akademik, kebijakan strategis,
+serta pengembangan Fakultas Teknologi Informasi UKSW.
+
+Wakil Dekan Fakultas Teknologi Informasi
+Nama: Hendry, S.Kom., M.Kom., Ph.D.
+Jabatan: Wakil Dekan FTI UKSW
+Tugas:
+Membantu Dekan dalam pelaksanaan kebijakan fakultas serta koordinasi kegiatan
+akademik dan operasional fakultas.
+
+=== DEPARTEMEN ===
+
+Departemen Sistem Informasi
+Kepala Departemen: Prof. Dr. Kristoko Dwi Hartomo, M.Kom.
+Ruang Lingkup:
+Mengelola dan mengoordinasikan kegiatan akademik di bidang Sistem Informasi.
+
+Departemen Teknik Informatika
+Kepala Departemen: Dr. Wiwin Sulistyo, S.T., M.Kom.
+Ruang Lingkup:
+Mengelola dan mengoordinasikan kegiatan akademik di bidang Teknik Informatika.
+
+=== PROGRAM STUDI PASCASARJANA ===
+
+Program Studi Doktoral Ilmu Komputer (S3)
+Kepala Program Studi: Dr. Irwan Sembiring, S.T., M.Kom.
+Jenjang: Doktor (S3)
+Fokus:
+Penelitian lanjutan dan pengembangan keilmuan di bidang Ilmu Komputer.
+
+Program Studi Magister Sistem Informasi (S2)
+Kepala Program Studi: Yessica Nataliani, S.Si., M.Kom., Ph.D.
+Jenjang: Magister (S2)
+Fokus:
+Pengembangan Sistem Informasi dan Manajemen Teknologi Informasi.
+
+=== PROGRAM STUDI SARJANA (S1) ===
+
+Program Studi S1 Sistem Informasi
+Kepala Program Studi: Hanna Prillysca Chernovita, S.SI., M.Cs.
+Jenjang: Sarjana (S1)
+Bidang Keilmuan:
+Sistem Informasi dan penerapan Teknologi Informasi.
+
+Program Studi S1 Teknik Informatika
+Kepala Program Studi: Budhi Kristianto, S.Kom., M.Sc., Ph.D.
+Jenjang: Sarjana (S1)
+Bidang Keilmuan:
+Rekayasa Perangkat Lunak, Komputasi, dan Informatika.
+
+Program Studi S1 Desain Komunikasi Visual
+Kepala Program Studi: Birmanti Setia Utami, S.Sn., M.Sn.
+Jenjang: Sarjana (S1)
+Bidang Keilmuan:
+Desain Grafis, Komunikasi Visual, dan Media Kreatif.
+
+Program Studi S1 Pendidikan Teknik Informatika dan Komputer
+Kepala Program Studi: Krismiyati, S.Pd., M.A., Ph.D.
+Jenjang: Sarjana (S1)
+Bidang Keilmuan:
+Pendidikan Teknik Informatika dan Komputer.
+
+Program Studi S1 Perpustakaan dan Sains Informasi
+Kepala Program Studi: Albertoes Pramoekti Narendra, S.S., M.I.P.
+Jenjang: Sarjana (S1)
+Bidang Keilmuan:
+Ilmu Perpustakaan, Manajemen Informasi, dan Sains Informasi.

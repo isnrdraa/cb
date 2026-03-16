@@ -1,0 +1,140 @@
+<!DOCTYPE html>
+<html lang="id">
+
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Dokumen RAG - FTI RAG Assistant</title>
+    <meta name="description" content="Manajemen dokumen RAG - Upload dan hapus file sumber pengetahuan">
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
+    <link rel="stylesheet" href="{{ url_for('static', filename='style.css') }}">
+</head>
+
+<body class="settings-page">
+    <div class="settings-layout">
+
+        <!-- Header -->
+        <header class="settings-topbar">
+            <a href="/" class="back-link">
+                <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                    <line x1="19" y1="12" x2="5" y2="12"></line>
+                    <polyline points="12 19 5 12 12 5"></polyline>
+                </svg>
+                Kembali ke Chat
+            </a>
+            <h1>Manajemen Dokumen RAG</h1>
+            <div class="topbar-right">
+                <a href="/settings" class="back-link" style="font-size:13px; margin-left:8px;">⚙ Pengaturan</a>
+            </div>
+        </header>
+
+        <!-- Content -->
+        <div class="settings-body">
+            <div class="settings-container">
+
+                <!-- Status Bar -->
+                <div class="doc-status-bar" id="status-bar" style="display:none;">
+                    <div class="doc-status-icon" id="status-icon">⏳</div>
+                    <div class="doc-status-text">
+                        <span id="status-message">Memproses...</span>
+                        <div class="doc-progress-track">
+                            <div class="doc-progress-fill" id="progress-fill" style="width:0%"></div>
+                        </div>
+                    </div>
+                    <span class="doc-status-pct" id="status-pct">0%</span>
+                </div>
+
+                <!-- Upload Area -->
+                <section class="settings-card" id="upload-section">
+                    <h2>Upload Dokumen</h2>
+                    <p class="section-desc">Tambahkan file untuk dimasukkan ke knowledge base RAG. Format yang didukung: <strong>PDF, DOCX, PPTX, XLSX</strong>.</p>
+
+                    <div class="drop-zone" id="drop-zone">
+                        <div class="drop-zone-content">
+                            <svg width="40" height="40" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" class="drop-icon">
+                                <path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"></path>
+                                <polyline points="17 8 12 3 7 8"></polyline>
+                                <line x1="12" y1="3" x2="12" y2="15"></line>
+                            </svg>
+                            <p class="drop-label">Drag & drop file di sini</p>
+                            <p class="drop-sub">atau</p>
+                            <label class="btn-primary" for="file-input" style="cursor:pointer; display:inline-block;">
+                                Pilih File
+                            </label>
+                            <input type="file" id="file-input" accept=".pdf,.docx,.pptx,.xlsx" multiple style="display:none;">
+                        </div>
+                    </div>
+
+                    <!-- Upload queue -->
+                    <div id="upload-queue" style="display:none; margin-top: 12px;">
+                        <div id="upload-items"></div>
+                    </div>
+                </section>
+
+                <!-- File List -->
+                <section class="settings-card" id="docs-section">
+                    <div style="display:flex; align-items:center; justify-content:space-between; margin-bottom:4px;">
+                        <h2 style="margin:0;">Dokumen Tersimpan</h2>
+                        <span class="doc-count-badge" id="doc-count">0 file</span>
+                    </div>
+                    <p class="section-desc">Daftar file yang sudah ada di folder dokumen RAG.</p>
+
+                    <div id="doc-list-container">
+                        <div class="doc-empty" id="doc-empty">
+                            <svg width="36" height="36" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5">
+                                <path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"></path>
+                                <polyline points="14 2 14 8 20 8"></polyline>
+                            </svg>
+                            <p>Belum ada dokumen</p>
+                        </div>
+                        <table class="doc-table" id="doc-table" style="display:none;">
+                            <thead>
+                                <tr>
+                                    <th>#</th>
+                                    <th>Nama File</th>
+                                    <th>Tipe</th>
+                                    <th>Ukuran</th>
+                                    <th>Diubah</th>
+                                    <th>Aksi</th>
+                                </tr>
+                            </thead>
+                            <tbody id="doc-tbody">
+                            </tbody>
+                        </table>
+                    </div>
+                </section>
+
+                <!-- Info -->
+                <section class="settings-card" id="info-section">
+                    <h2>Informasi</h2>
+                    <div class="info-grid">
+                        <div class="info-item">
+                            <span class="info-label">Total Dokumen di Folder</span>
+                            <span class="info-value" id="info-files">-</span>
+                        </div>
+                        <div class="info-item">
+                            <span class="info-label">Total Chunk di Corpus</span>
+                            <span class="info-value" id="info-docs">-</span>
+                        </div>
+                    </div>
+                    <div class="server-action-row" style="border:none; padding-top:12px;">
+                        <div class="server-action-info">
+                            <strong>Re-ingest Manual</strong>
+                            <span class="helper-text">Proses ulang semua dokumen dan rebuild index FAISS.</span>
+                        </div>
+                        <button class="btn-warning" id="btn-reingest" onclick="triggerReingest()">
+                            Re-ingest Semua
+                        </button>
+                    </div>
+                </section>
+
+            </div>
+        </div>
+    </div>
+
+    <script src="{{ url_for('static', filename='documents.js') }}"></script>
+</body>
+
+</html>

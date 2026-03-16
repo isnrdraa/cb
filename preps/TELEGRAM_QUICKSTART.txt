@@ -1,0 +1,129 @@
+====================================================================
+           FTI RAG TELEGRAM BOT - QUICK START GUIDE
+====================================================================
+
+SETUP (5 STEPS):
+
+1. CREATE BOT
+   - Buka Telegram, cari @BotFather
+   - Kirim: /newbot
+   - Pilih nama: FTI RAG Bot
+   - Pilih username: fti_rag_bot (atau nama unik lain)
+   - SIMPAN TOKEN yang diberikan!
+
+2. SET TOKEN
+   Option A (Recommended) - Environment Variable:
+   
+   Linux/Mac:
+   export TELEGRAM_BOT_TOKEN="your_token_here"
+   
+   Windows PowerShell:
+   $env:TELEGRAM_BOT_TOKEN="your_token_here"
+   
+   Or add to .env:
+   echo "TELEGRAM_BOT_TOKEN=your_token" >> .env
+   
+   Option B - Edit file telegram_bot.py line 28:
+   BOT_TOKEN = "your_token_here"
+
+3. INSTALL DEPENDENCIES
+   pip install -r requirements.txt
+
+4. RUN BOT
+   python telegram_bot.py
+   
+   Expected output:
+   [INFO] Initializing RAG system...
+   [INFO] ✅ RAG system ready! 137 documents loaded
+   [INFO] ✅ Bot is running!
+
+5. TEST BOT
+   - Buka Telegram
+   - Cari username bot Anda (misal: @fti_rag_bot)
+   - Klik Start
+   - Kirim: Apa visi misi FTI?
+
+====================================================================
+
+BOT COMMANDS:
+
+/start       - Pesan selamat datang
+/help        - Bantuan penggunaan
+/stats       - Statistik sistem
+/config      - Info konfigurasi
+/cache_clear - Hapus cache query
+
+====================================================================
+
+EXAMPLE USAGE:
+
+User: /start
+Bot:  🤖 Selamat datang di FTI RAG Bot!
+      [Welcome message with instructions]
+
+User: Apa visi misi FTI UKSW?
+Bot:  Visi FTI UKSW adalah pada tahun 2030...
+      
+      📚 Sumber:
+      1. Visi dan Misi
+         https://fti.uksw.edu/...
+      
+      ⏱️ 7234ms (retrieval: 89ms, LLM: 7089ms)
+      📄 3 dokumen
+
+User: /stats
+Bot:  📊 Statistik Sistem
+      📚 Total dokumen: 137
+      ...
+
+====================================================================
+
+PERFORMANCE:
+
+First query:  10-15 seconds
+Subsequent:    5-10 seconds
+Cached:          <1 second ⚡
+
+====================================================================
+
+TROUBLESHOOTING:
+
+Problem: "Invalid bot token"
+Solution: Check token dari @BotFather, set ulang
+
+Problem: Bot lambat (>30s)
+Solution: 
+- python preload_ollama.py
+- Edit rag_config.py, gunakan model lebih kecil
+
+Problem: Bot tidak merespon
+Solution: 
+- Check terminal, harus ada "Bot is running!"
+- Restart: Ctrl+C lalu python telegram_bot.py
+
+====================================================================
+
+FILES:
+
+telegram_bot.py      - Main bot script (RUN THIS!)
+TELEGRAM_BOT.md      - Complete documentation
+rag_config.py        - Configuration
+fti_rag.py           - RAG system core
+
+====================================================================
+
+SECURITY:
+
+⚠️  JANGAN share bot token ke publik!
+✓ Use environment variables
+✓ Don't commit .env to git
+✓ Regenerate token jika leaked (via @BotFather)
+
+====================================================================
+
+DONE! 🎉
+
+Bot siap digunakan. Baca TELEGRAM_BOT.md untuk info lengkap.
+
+====================================================================
+

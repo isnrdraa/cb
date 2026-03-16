@@ -1,0 +1,135 @@
+[
+    {
+      "id": "glossary_uksw_001",
+      "title": "Kamus Singkatan - UKSW",
+      "url": "internal://glossary/uksw",
+      "text": "UKSW adalah singkatan dari Universitas Kristen Satya Wacana.",
+      "metadata": {
+        "type": "glossary",
+        "section": "glossary",
+        "keywords": ["UKSW", "Universitas Kristen Satya Wacana"]
+      }
+    },
+    {
+      "id": "glossary_yptksw_001",
+      "title": "Kamus Singkatan - YPTKSW",
+      "url": "internal://glossary/yptksw",
+      "text": "YPTKSW adalah singkatan dari Yayasan Perguruan Tinggi Kristen Satya Wacana.",
+      "metadata": {
+        "type": "glossary",
+        "section": "glossary",
+        "keywords": ["YPTKSW", "Yayasan Perguruan Tinggi Kristen Satya Wacana"]
+      }
+    },
+    {
+      "id": "glossary_omb_001",
+      "title": "Kamus Singkatan - OMB",
+      "url": "internal://glossary/omb",
+      "text": "OMB (Orientasi Mahasiswa Baru) adalah program pengenalan kampus pada setiap penerimaan mahasiswa baru.",
+      "metadata": {
+        "type": "glossary",
+        "section": "glossary",
+        "keywords": ["OMB", "Orientasi Mahasiswa Baru", "pengenalan kampus"]
+      }
+    },
+    {
+      "id": "glossary_ikama_001",
+      "title": "Kamus Singkatan - IKAMA",
+      "url": "internal://glossary/ikama",
+      "text": "IKAMA (Iuran Keluarga Mahasiswa) adalah biaya yang dibayarkan mahasiswa tiap semester sebagai sumber pembiayaan kegiatan mahasiswa.",
+      "metadata": {
+        "type": "glossary",
+        "section": "glossary",
+        "keywords": ["IKAMA", "Iuran Keluarga Mahasiswa", "iuran", "biaya"]
+      }
+    },
+    {
+      "id": "glossary_lk_001",
+      "title": "Kamus Singkatan - LK",
+      "url": "internal://glossary/lk",
+      "text": "LK (Lembaga Kemahasiswaan) adalah wadah keluarga mahasiswa untuk melaksanakan fungsi dan peranannya di dalam universitas.",
+      "metadata": {
+        "type": "glossary",
+        "section": "glossary",
+        "keywords": ["LK", "Lembaga Kemahasiswaan"]
+      }
+    },
+    {
+      "id": "glossary_gbhplk_001",
+      "title": "Kamus Singkatan - GBHPLK",
+      "url": "internal://glossary/gbhplk",
+      "text": "GBHPLK (Garis-garis Besar Haluan Program Lembaga Kemahasiswaan) adalah pokok program dan kegiatan periode kepengurusan yang ditetapkan oleh BPMU dan BPMF.",
+      "metadata": {
+        "type": "glossary",
+        "section": "glossary",
+        "keywords": ["GBHPLK", "Garis-garis Besar Haluan Program Lembaga Kemahasiswaan", "BPMU", "BPMF"]
+      }
+    },
+    {
+      "id": "glossary_bpmu_001",
+      "title": "Kamus Singkatan - BPMU",
+      "url": "internal://glossary/bpmu",
+      "text": "BPMU (Badan Perwakilan Mahasiswa Universitas) adalah lembaga perwakilan dan permusyawaratan mahasiswa di aras universitas.",
+      "metadata": {
+        "type": "glossary",
+        "section": "glossary",
+        "keywords": ["BPMU", "Badan Perwakilan Mahasiswa Universitas"]
+      }
+    },
+    {
+      "id": "glossary_smu_001",
+      "title": "Kamus Singkatan - SMU",
+      "url": "internal://glossary/smu",
+      "text": "SMU (Senat Mahasiswa Universitas) adalah lembaga eksekutif mahasiswa di aras universitas yang mengkoordinasikan aktivitas mahasiswa di aras universitas dan fakultas.",
+      "metadata": {
+        "type": "glossary",
+        "section": "glossary",
+        "keywords": ["SMU", "Senat Mahasiswa Universitas"]
+      }
+    },
+    {
+      "id": "glossary_bpmf_001",
+      "title": "Kamus Singkatan - BPMF",
+      "url": "internal://glossary/bpmf",
+      "text": "BPMF (Badan Perwakilan Mahasiswa Fakultas) adalah lembaga perwakilan dan permusyawaratan mahasiswa di aras fakultas.",
+      "metadata": {
+        "type": "glossary",
+        "section": "glossary",
+        "keywords": ["BPMF", "Badan Perwakilan Mahasiswa Fakultas"]
+      }
+    },
+    {
+      "id": "glossary_smf_001",
+      "title": "Kamus Singkatan - SMF",
+      "url": "internal://glossary/smf",
+      "text": "SMF (Senat Mahasiswa Fakultas) adalah lembaga eksekutif di aras fakultas yang mengkoordinasikan aktivitas mahasiswa di aras fakultas dan/atau program studi.",
+      "metadata": {
+        "type": "glossary",
+        "section": "glossary",
+        "keywords": ["SMF", "Senat Mahasiswa Fakultas"]
+      }
+    },
+    {
+      "id": "glossary_hmp_001",
+      "title": "Kamus Singkatan - HMP",
+      "url": "internal://glossary/hmp",
+      "text": "HMP (Himpunan Mahasiswa Program Studi) adalah himpunan mahasiswa pada fakultas tertentu yang mempunyai program studi.",
+      "metadata": {
+        "type": "glossary",
+        "section": "glossary",
+        "keywords": ["HMP", "Himpunan Mahasiswa Program Studi"]
+      }
+    },
+    {
+      "id": "glossary_kbm_001",
+      "title": "Kamus Singkatan - KBM",
+      "url": "internal://glossary/kbm",
+      "text": "KBM (Kelompok Bakat Minat) adalah himpunan mahasiswa yang memiliki kesamaan minat/bakat dan terintegrasi dengan LK di aras fakultas atau universitas.",
+      "metadata": {
+        "type": "glossary",
+        "section": "glossary",
+        "keywords": ["KBM", "Kelompok Bakat Minat", "LK"]
+      }
+    }
+  ]
+  

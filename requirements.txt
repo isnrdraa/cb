@@ -1,0 +1,18 @@
+# Untuk Bot RAG (Runtime)
+python-telegram-bot
+faiss-cpu
+sentence-transformers
+numpy
+pymysql
+python-dotenv
+requests
+PyPDF
+# Untuk Scraping & Preprocessing
+beautifulsoup4
+google-generativeai
+requests
+sentence-transformers
+lxml
+python-docx
+python-pptx
+openpyxl

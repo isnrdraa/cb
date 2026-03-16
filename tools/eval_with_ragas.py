@@ -1,0 +1,661 @@
+import warnings
+
+# Suppress FutureWarning from deprecated google-generativeai usage inside instructor's Gemini provider
+# (this warning happens on import time in some environments).
+warnings.filterwarnings(
+    "ignore",
+    category=FutureWarning,
+    module="instructor.providers.gemini.client",
+)
+
+import argparse
+import json
+import os
+from pathlib import Path
+from typing import List, Dict, Any
+
+from dotenv import load_dotenv
+from datasets import Dataset
+from ragas import evaluate
+from ragas.metrics._faithfulness import faithfulness
+from ragas.metrics._answer_relevance import answer_relevancy
+from ragas.metrics._context_precision import ContextUtilization
+from ragas.metrics._context_recall import NonLLMContextRecall
+from langchain_openai import ChatOpenAI, OpenAIEmbeddings
+from openai import OpenAI
+import csv
+
+
+def load_logs(path: Path) -> List[Dict[str, Any]]:
+    if not path.exists():
+        raise FileNotFoundError(f"File log tidak ditemukan: {path}")
+    with path.open("r", encoding="utf-8") as f:
+        data = json.load(f)
+    if not isinstance(data, list):
+        raise ValueError("Format eval_labeled.json harus berupa list objek JSON")
+    return data
+
+
+def _load_corpus_url_to_texts(data_dir: Path) -> Dict[str, List[str]]:
+    """
+    Bangun mapping URL -> list teks chunk dari preprocessing/data/*chunks.json.
+    Ini membuat `retrieved_contexts` menjadi teks asli (bukan URL).
+    """
+    url2texts: Dict[str, List[str]] = {}
+    candidates = [
+        data_dir / "fti_chunks.json",
+        data_dir / "instagram_chunks.json",
+        data_dir / "document_chunks.json",
+        data_dir / "glossary_chunk.json",
+    ]
+
+    for p in candidates:
+        if not p.exists():
+            continue
+        try:
+            with p.open("r", encoding="utf-8") as f:
+                items = json.load(f)
+        except Exception:
+            continue
+
+        if not isinstance(items, list):
+            continue
+
+        for it in items:
+            if not isinstance(it, dict):
+                continue
+            url = (it.get("url") or "").strip()
+            text = (it.get("text") or "").strip()
+            if not url or not text:
+                continue
+            url2texts.setdefault(url, []).append(text)
+
+    return url2texts
+
+
+def _load_corpus_doc_labels(data_dir: Path) -> Dict[str, Dict[str, Any]]:
+    """
+    Bangun mapping doc_id/url -> label dokumen (title, source, chunk_index, dll)
+    dari preprocessing/data/*chunks.json.
+
+    Ini dipakai untuk membuat metrik per document_chunks:
+    - key  : id atau url (disesuaikan dengan apa yang muncul di retrieved_docs)
+    - value: {
+        "title": str,
+        "source": str | None,
+        "chunk_index": int | None,
+      }
+    """
+    labels: Dict[str, Dict[str, Any]] = {}
+    candidates = [
+        data_dir / "fti_chunks.json",
+        data_dir / "instagram_chunks.json",
+        data_dir / "document_chunks.json",
+        data_dir / "glossary_chunk.json",
+    ]
+
+    for p in candidates:
+        if not p.exists():
+            continue
+        try:
+            with p.open("r", encoding="utf-8") as f:
+                items = json.load(f)
+        except Exception:
+            continue
+
+        if not isinstance(items, list):
+            continue
+
+        for it in items:
+            if not isinstance(it, dict):
+                continue
+
+            meta = it.get("metadata") or {}
+            doc_id = (it.get("id") or it.get("url") or meta.get("id") or "").strip()
+            if not doc_id:
+                continue
+
+            title = (
+                (it.get("title") or "")
+                or (meta.get("title") or "")
+                or (meta.get("file") or "")
+                or (it.get("url") or "")
+                or doc_id
+            )
+            title = str(title).strip() or doc_id
+
+            source = (it.get("source") or meta.get("source") or "").strip() or None
+            chunk_index = it.get("chunk_index")
+            try:
+                chunk_index = int(chunk_index) if chunk_index is not None else None
+            except Exception:
+                chunk_index = None
+
+            labels[doc_id] = {
+                "title": title,
+                "source": source,
+                "chunk_index": chunk_index,
+            }
+
+            # Jaga-jaga: jika ada url terpisah dan berbeda dengan id, map juga.
+            url = (it.get("url") or "").strip()
+            if url and url not in labels:
+                labels[url] = {
+                    "title": title,
+                    "source": source,
+                    "chunk_index": chunk_index,
+                }
+
+    return labels
+
+
+def _dedupe_keep_order(values: List[str]) -> List[str]:
+    seen = set()
+    out = []
+    for v in values:
+        if v in seen:
+            continue
+        seen.add(v)
+        out.append(v)
+    return out
+
+
+def build_ragas_dataset(
+    logs: List[Dict[str, Any]],
+    url2texts: Dict[str, List[str]],
+    max_contexts: int = 8,
+    max_chunks_per_url: int = 2,
+) -> (Dataset, List[int]):
+    """
+    Bangun Dataset untuk Ragas + mapping index dataset -> index log asli.
+
+    Return:
+      - dataset Ragas
+      - row_log_indices: list[int], panjang sama dengan jumlah baris dataset.
+        row_log_indices[i] = index ke logs[] untuk baris dataset ke-i.
+    """
+    rows: List[Dict[str, Any]] = []
+    row_log_indices: List[int] = []
+
+    for idx, item in enumerate(logs):
+        user_input = (item.get("query") or "").strip()
+        response = (item.get("response") or "").strip()
+        retrieved_urls = item.get("retrieved_docs") or []
+
+        if not isinstance(retrieved_urls, list):
+            retrieved_urls = []
+
+        retrieved_urls = [str(x).strip() for x in retrieved_urls if x]
+
+        if not user_input or not response:
+            continue
+
+        # Convert URL -> text contexts (fallback: URL jika tidak ketemu di corpus)
+        retrieved_contexts: List[str] = []
+        for url in retrieved_urls:
+            texts = url2texts.get(url)
+            if texts:
+                retrieved_contexts.extend(texts[:max_chunks_per_url])
+            else:
+                retrieved_contexts.append(url)
+
+        retrieved_contexts = _dedupe_keep_order([c for c in retrieved_contexts if c])
+        if max_contexts and len(retrieved_contexts) > max_contexts:
+            retrieved_contexts = retrieved_contexts[:max_contexts]
+
+        # Bangun reference_contexts dari ground_truth URLs (jika ada),
+        # dipakai oleh NonLLMContextRecall.
+        gt_urls = item.get("ground_truth") or []
+        if not isinstance(gt_urls, list):
+            gt_urls = []
+        gt_urls = [str(x).strip() for x in gt_urls if x]
+
+        reference_contexts: List[str] = []
+        for url in gt_urls:
+            texts = url2texts.get(url)
+            if texts:
+                reference_contexts.extend(texts[:max_chunks_per_url])
+            else:
+                reference_contexts.append(url)
+
+        reference_contexts = _dedupe_keep_order([c for c in reference_contexts if c])
+        if max_contexts and len(reference_contexts) > max_contexts:
+            reference_contexts = reference_contexts[:max_contexts]
+
+        rows.append(
+            {
+                # Schema v1 (akan di-map ke user_input/response/retrieved_contexts)
+                "question": user_input,
+                "answer": response,
+                "contexts": retrieved_contexts,
+                # Kolom tambahan untuk NonLLMContextRecall
+                "reference_contexts": reference_contexts,
+            }
+        )
+        row_log_indices.append(idx)
+
+    if not rows:
+        raise ValueError("Tidak ada baris valid untuk dievaluasi (cek eval_labeled.json)")
+
+    return Dataset.from_list(rows), row_log_indices
+
+
+def _make_openrouter_judge_llm(model: str):
+    """
+    Ragas menerima LLM LangChain; ini kita set ChatOpenAI agar bisa ke OpenRouter.
+    """
+    api_key = (os.getenv("OPENROUTER_API_KEY") or "").strip()
+    if not api_key:
+        # fallback ke OPENAI_API_KEY kalau user set itu
+        api_key = (os.getenv("OPENAI_API_KEY") or "").strip()
+
+    if not api_key:
+        raise RuntimeError(
+            "API key belum diset. Set OPENROUTER_API_KEY (disarankan) atau OPENAI_API_KEY."
+        )
+
+    base_url = (os.getenv("OPENROUTER_BASE_URL") or "").strip() or "https://openrouter.ai/api/v1"
+
+    # Header opsional untuk OpenRouter analytics
+    site_url = (os.getenv("OPENROUTER_SITE_URL") or "http://localhost").strip()
+    site_name = (os.getenv("OPENROUTER_SITE_NAME") or "FTI RAG Chatbot").strip()
+
+    # Try to force strict JSON outputs (prevents ```json fences that break Ragas parsing).
+    # Note: hanya bekerja pada model/provider yang mendukung OpenAI `response_format`.
+    json_mode = (os.getenv("RAGAS_JSON_MODE", "true").lower() == "true")
+    extra_body = {"response_format": {"type": "json_object"}} if json_mode else None
+
+    return ChatOpenAI(
+        model=model,
+        temperature=0.0,
+        api_key=api_key,
+        base_url=base_url,
+        default_headers={
+            "HTTP-Referer": site_url,
+            "X-Title": site_name,
+        },
+        extra_body=extra_body,
+    )
+
+
+def _make_openrouter_embeddings(model: str) -> OpenAIEmbeddings:
+    """
+    Embeddings untuk Ragas via OpenRouter (OpenAI-compatible embeddings endpoint).
+    Tidak menggunakan download model lokal lagi.
+    """
+    api_key = (os.getenv("OPENROUTER_API_KEY") or "").strip()
+    if not api_key:
+        api_key = (os.getenv("OPENAI_API_KEY") or "").strip()
+    if not api_key:
+        raise RuntimeError(
+            "API key belum diset. Set OPENROUTER_API_KEY (disarankan) atau OPENAI_API_KEY."
+        )
+
+    base_url = (os.getenv("OPENROUTER_BASE_URL") or "").strip() or "https://openrouter.ai/api/v1"
+
+    # Pakai LangChain OpenAIEmbeddings karena metric v1 `answer_relevancy`
+    # mengharapkan method embed_query/embed_documents.
+    site_url = (os.getenv("OPENROUTER_SITE_URL") or "http://localhost").strip()
+    site_name = (os.getenv("OPENROUTER_SITE_NAME") or "FTI RAG Chatbot").strip()
+
+    return OpenAIEmbeddings(
+        model=model,
+        api_key=api_key,
+        base_url=base_url,
+        default_headers={
+            "HTTP-Referer": site_url,
+            "X-Title": site_name,
+        },
+    )
+
+
+def main():
+    # Load .env jika ada (agar OPENROUTER_API_KEY bisa dibaca tanpa set manual)
+    project_root = Path(__file__).resolve().parents[1]
+    env_path = project_root / ".env"
+    if env_path.exists():
+        load_dotenv(env_path, override=False)
+
+    parser = argparse.ArgumentParser(description="Evaluasi RAG dengan Ragas")
+    parser.add_argument(
+        "--input",
+        type=str,
+        default="logs/eval_labeled.json",
+        help="Path ke file eval_labeled.json",
+    )
+    parser.add_argument(
+        "--output",
+        type=str,
+        default="logs/ragas_metrics.json",
+        help="Path file output metrik Ragas (JSON)",
+    )
+    parser.add_argument(
+        "--data-dir",
+        type=str,
+        default="preprocessing/data",
+        help="Folder yang berisi *chunks.json untuk lookup URL -> teks konteks",
+    )
+    parser.add_argument(
+        "--judge-model",
+        type=str,
+        default=os.getenv("RAGAS_JUDGE_MODEL", "google/gemini-2.0-flash-001"),
+        help="Model OpenRouter untuk LLM judge (OpenAI-compatible via base_url)",
+    )
+    parser.add_argument(
+        "--embed-model",
+        type=str,
+        # Default ke embedding model yang umum tersedia via OpenAI-compatible endpoint.
+        # Jika kamu punya embedding model lain di OpenRouter, set via env RAGAS_EMBED_MODEL.
+        default=os.getenv("RAGAS_EMBED_MODEL", "text-embedding-3-small"),
+        help="Model embeddings via OpenRouter (OpenAI-compatible embeddings endpoint)",
+    )
+    parser.add_argument(
+        "--max-contexts",
+        type=int,
+        default=int(os.getenv("RAGAS_MAX_CONTEXTS", "8")),
+        help="Maks jumlah potongan konteks yang dipakai per sample",
+    )
+    parser.add_argument(
+        "--max-chunks-per-url",
+        type=int,
+        default=int(os.getenv("RAGAS_MAX_CHUNKS_PER_URL", "2")),
+        help="Maks jumlah chunk text yang diambil untuk satu URL",
+    )
+
+    args = parser.parse_args()
+
+    # Selalu resolve path relatif terhadap project_root agar bisa dijalankan dari mana saja
+    input_path = Path(args.input)
+    if not input_path.is_absolute():
+        input_path = project_root / input_path
+
+    output_path = Path(args.output)
+    if not output_path.is_absolute():
+        output_path = project_root / output_path
+
+    data_dir = Path(args.data_dir)
+    if not data_dir.is_absolute():
+        data_dir = project_root / data_dir
+
+    print(f"[INFO] Load logs dari: {input_path}")
+    logs = load_logs(input_path)
+    print(f"[INFO] Jumlah log: {len(logs)}")
+
+    print(f"[INFO] Load corpus chunks untuk lookup konteks dari: {data_dir}")
+    url2texts = _load_corpus_url_to_texts(data_dir)
+    doc_labels = _load_corpus_doc_labels(data_dir)
+    print(f"[INFO] URL->texts loaded: {len(url2texts)} URLs")
+    print(f"[INFO] Doc labels loaded: {len(doc_labels)} keys")
+
+    print("[INFO] Bangun dataset untuk Ragas...")
+    dataset, row_log_indices = build_ragas_dataset(
+        logs,
+        url2texts=url2texts,
+        max_contexts=args.max_contexts,
+        max_chunks_per_url=args.max_chunks_per_url,
+    )
+    print(f"[INFO] Dataset size: {len(dataset)}")
+
+    # LLM judge + embeddings (keduanya via OpenRouter, OpenAI-compatible)
+    llm = _make_openrouter_judge_llm(args.judge_model)
+    embeddings = _make_openrouter_embeddings(args.embed_model)
+
+    # Preflight: cek embedding model valid (biar error-nya jelas di awal)
+    try:
+        _ = embeddings.embed_query("tes")
+    except Exception as e:
+        raise RuntimeError(
+            f"Gagal membuat embedding dengan model '{args.embed_model}'. "
+            f"Set `RAGAS_EMBED_MODEL` ke model embedding yang tersedia di OpenRouter "
+            f"(contoh: 'text-embedding-3-small'). Detail: {e}"
+        )
+
+    # Turunkan strictness answer_relevancy agar tidak meminta n=3 generations (lebih stabil di OpenRouter)
+    try:
+        answer_relevancy.strictness = int(os.getenv("RAGAS_STRICTNESS", "1"))
+    except Exception:
+        pass
+
+    # Metrics v1 (tipe Metric) agar lolos type-check evaluator
+    context_precision_metric = ContextUtilization()
+    context_precision_metric.name = "context_precision"
+    context_recall_metric = NonLLMContextRecall()
+    context_recall_metric.name = "context_recall"
+    metrics = [faithfulness, answer_relevancy, context_precision_metric, context_recall_metric]
+
+    # Beberapa versi Ragas tidak selalu berhasil inject dependency llm/embeddings ke metric object v1.
+    # Set manual agar tidak error "LLM is not set".
+    for m in metrics:
+        if getattr(m, "llm", None) is None:
+            try:
+                setattr(m, "llm", llm)
+            except Exception:
+                pass
+        if getattr(m, "embeddings", None) is None:
+            try:
+                setattr(m, "embeddings", embeddings)
+            except Exception:
+                pass
+
+    print("[INFO] Jalankan evaluasi Ragas (ini akan memanggil LLM sebagai juri)...")
+    result = evaluate(
+        dataset,
+        metrics=metrics,
+        llm=llm,
+        embeddings=embeddings,
+        raise_exceptions=True,
+    )
+
+    # result adalah EvaluationResult; ambil ringkasan skor rata-rata per metric
+    if hasattr(result, "_repr_dict"):
+        metrics_dict = {k: float(v) for k, v in getattr(result, "_repr_dict").items()}
+    else:
+        # fallback (jaga-jaga bila result dict-like pada versi lain)
+        metrics_dict = {k: float(v) for k, v in result.items()}  # type: ignore[attr-defined]
+
+    output_path.parent.mkdir(parents=True, exist_ok=True)
+    with output_path.open("w", encoding="utf-8") as f:
+        json.dump(metrics_dict, f, ensure_ascii=False, indent=2)
+
+    print(f"[OK] Hasil metrik Ragas (aggregate) disimpan ke: {output_path}")
+    print(json.dumps(metrics_dict, indent=2, ensure_ascii=False))
+
+    # ------------------------------------------------------------------
+    # Simpan hasil per-sample agar tetap bisa dilihat per User query
+    # dengan label:
+    #   - user_query
+    #   - retrieved_context_excerpt
+    #   - answer_relevancy
+    #   - context_precision
+    #   - faithfulness
+    # ------------------------------------------------------------------
+    per_sample_path = output_path.parent / "ragas_eval_rows.json"
+    rows_detail = []
+
+    df = None
+    try:
+        # Ragas EvaluationResult biasanya punya to_pandas()
+        if hasattr(result, "to_pandas"):
+            df = result.to_pandas()  # type: ignore[assignment]
+    except Exception:
+        df = None
+
+    # Untuk agregasi per-document_chunk
+    doc_agg: Dict[str, Dict[str, Any]] = {}
+
+    if df is not None:
+        # Akses kolom secara defensif karena bisa beda versi Ragas
+        for row_idx, (_, row) in enumerate(df.iterrows()):  # type: ignore[operator]
+            # Ambil index log asli untuk baris ini
+            try:
+                log_idx = row_log_indices[row_idx]
+            except Exception:
+                log_idx = None
+
+            # Fallback kalau mapping tidak valid
+            log_item = logs[log_idx] if log_idx is not None and 0 <= log_idx < len(logs) else {}
+
+            # Ambil query & answer langsung dari logs (lebih stabil daripada dari df)
+            question = (log_item.get("query") or "").strip()
+            answer = (log_item.get("response") or "").strip()
+
+            # Contexts: coba pakai kolom df kalau ada, fallback ke empty
+            contexts = row.get("contexts") if hasattr(row, "get") else None
+            if not contexts:
+                contexts = []
+            if not isinstance(contexts, (list, tuple)):
+                contexts = [str(contexts)]
+
+            # Potong tiap context biar hanya excerpt, tidak kepanjangan
+            context_excerpt = [str(c)[:300] for c in contexts]
+
+            detail = {
+                "log_index": int(log_idx) if log_idx is not None else None,
+                "user_query": (question or "").strip(),
+                "answer": (answer or "").strip(),
+                "retrieved_context_excerpt": context_excerpt,
+                "faithfulness": float(row["faithfulness"]) if "faithfulness" in row else None,  # type: ignore[call-overload]
+                "answer_relevancy": float(row["answer_relevancy"]) if "answer_relevancy" in row else None,  # type: ignore[call-overload]
+                "context_precision": float(row["context_precision"]) if "context_precision" in row else None,  # type: ignore[call-overload]
+            }
+
+            # context_recall opsional, tapi jika ada ikut disimpan
+            if "context_recall" in getattr(row, "index", []):  # type: ignore[attr-defined]
+                try:
+                    detail["context_recall"] = float(row["context_recall"])  # type: ignore[call-overload]
+                except Exception:
+                    detail["context_recall"] = None
+
+            rows_detail.append(detail)
+
+            # ----------------------------------------------------------
+            # Kumpulkan agregat metrik per document_chunk
+            # - ambil log_index -> logs[log_index] -> retrieved_docs
+            # - setiap retrieved_doc dianggap berkontribusi pada skor ini
+            # ----------------------------------------------------------
+            if log_idx is None or log_idx < 0 or log_idx >= len(logs):
+                continue
+            log_item = logs[log_idx]
+            retrieved_docs = log_item.get("retrieved_docs") or []
+            if not isinstance(retrieved_docs, list):
+                retrieved_docs = []
+
+            # Ambil skor metrik untuk sample ini
+            f_score = detail["faithfulness"]
+            ar_score = detail["answer_relevancy"]
+            cp_score = detail["context_precision"]
+
+            for doc_id in retrieved_docs:
+                doc_id_str = str(doc_id).strip()
+                if not doc_id_str:
+                    continue
+
+                entry = doc_agg.setdefault(
+                    doc_id_str,
+                    {
+                        "doc_id": doc_id_str,
+                        "sum_faithfulness": 0.0,
+                        "sum_answer_relevancy": 0.0,
+                        "sum_context_precision": 0.0,
+                        "count": 0,
+                    },
+                )
+
+                # Hanya tambahkan jika skor ada (tidak None)
+                if isinstance(f_score, (int, float)):
+                    entry["sum_faithfulness"] += float(f_score)
+                if isinstance(ar_score, (int, float)):
+                    entry["sum_answer_relevancy"] += float(ar_score)
+                if isinstance(cp_score, (int, float)):
+                    entry["sum_context_precision"] += float(cp_score)
+
+                entry["count"] += 1
+
+        with per_sample_path.open("w", encoding="utf-8") as f:
+            json.dump(rows_detail, f, ensure_ascii=False, indent=2)
+
+        print(f"[OK] Hasil per-sample Ragas disimpan ke: {per_sample_path}")
+
+        # --------------------------------------------------------------
+        # Bangun metrik per document_chunk (vertical: document_chunks)
+        # horizontal: answer_relevancy, context_precision, faithfulness
+        # --------------------------------------------------------------
+        doc_metrics_list: List[Dict[str, Any]] = []
+        for doc_id, agg in doc_agg.items():
+            count = agg.get("count") or 0
+            if not count:
+                continue
+
+            count_f = float(count)
+            avg_faithfulness = agg["sum_faithfulness"] / count_f
+            avg_answer_relevancy = agg["sum_answer_relevancy"] / count_f
+            avg_context_precision = agg["sum_context_precision"] / count_f
+
+            label_info = doc_labels.get(doc_id, {})
+            title = label_info.get("title") or doc_id
+            source = label_info.get("source")
+            chunk_index = label_info.get("chunk_index")
+
+            doc_metrics_list.append(
+                {
+                    "doc_id": doc_id,
+                    "title": title,
+                    "source": source,
+                    "chunk_index": chunk_index,
+                    "n_samples": count,
+                    "faithfulness": avg_faithfulness,
+                    "answer_relevancy": avg_answer_relevancy,
+                    "context_precision": avg_context_precision,
+                }
+            )
+
+        doc_metrics_json_path = output_path.parent / "ragas_doc_metrics.json"
+        with doc_metrics_json_path.open("w", encoding="utf-8") as f:
+            json.dump(doc_metrics_list, f, ensure_ascii=False, indent=2)
+
+        print(
+            f"[OK] Hasil metrik per-document_chunk disimpan ke: {doc_metrics_json_path}"
+        )
+
+        # Opsional: simpan juga versi CSV untuk mudah di-load ke Excel/Sheets
+        doc_metrics_csv_path = output_path.parent / "ragas_doc_metrics.csv"
+        with doc_metrics_csv_path.open("w", encoding="utf-8", newline="") as f:
+            writer = csv.writer(f)
+            writer.writerow(
+                [
+                    "doc_id",
+                    "title",
+                    "source",
+                    "chunk_index",
+                    "n_samples",
+                    "faithfulness",
+                    "answer_relevancy",
+                    "context_precision",
+                ]
+            )
+            for row in doc_metrics_list:
+                writer.writerow(
+                    [
+                        row.get("doc_id"),
+                        row.get("title"),
+                        row.get("source"),
+                        row.get("chunk_index"),
+                        row.get("n_samples"),
+                        row.get("faithfulness"),
+                        row.get("answer_relevancy"),
+                        row.get("context_precision"),
+                    ]
+                )
+
+        print(
+            f"[OK] Hasil metrik per-document_chunk (CSV) disimpan ke: {doc_metrics_csv_path}"
+        )
+    else:
+        print(
+            "[WARN] Tidak dapat meng-export hasil per-sample (result.to_pandas() tidak tersedia)."
+        )
+
+
+if __name__ == "__main__":
+    main()
+
