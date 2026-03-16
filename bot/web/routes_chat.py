@@ -4,12 +4,17 @@ import time
 import uuid
 
 from bot.web.services.chat_service import build_chat_response, ensure_time_ms, resolve_browser_id
+from bot.web.services.stream_service import register_stream_route
 from tools.eval_logging import log_eval_event
 
 logger = logging.getLogger("fti_web.chat")
 
 
 def register_chat_routes(app, request, jsonify, session, rag, cfg, conv, get_current_model, is_rate_limited):
+    from flask import Response
+
+    register_stream_route(app, request, jsonify, Response, rag, cfg, conv, is_rate_limited)
+
     @app.route('/api/sessions', methods=['GET'])
     def list_sessions():
         try:

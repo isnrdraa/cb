@@ -27,6 +27,15 @@ logger = logging.getLogger(__name__)
 
 QUERY_CACHE = QueryCache(cfg.CACHE_MAX_SIZE, cfg.CACHE_TTL_SECONDS) if cfg.ENABLE_QUERY_CACHE else None
 
+
+def get_corpus_snapshot() -> List[Dict]:
+    corpus_snapshot, _ = runtime.get_snapshot()
+    return corpus_snapshot
+
+
+def get_corpus_size() -> int:
+    return len(get_corpus_snapshot())
+
 def build_index(force_rebuild: bool = False):
     with runtime.INDEX_LOCK:
         if not force_rebuild and runtime.INDEX is not None:

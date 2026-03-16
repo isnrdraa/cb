@@ -5,6 +5,8 @@ import threading
 import time
 from pathlib import Path
 
+from rag import runtime
+
 
 def create_document_state():
     return {
@@ -58,7 +60,8 @@ def register_document_routes(app, request, jsonify, require_admin_api, rag, cfg,
             with state["ingest_lock"]:
                 state["ingest_status"].update({'progress': 65, 'message': 'Membangun ulang index FAISS...'})
             rag.build_index(force_rebuild=True)
-            corpus_size = len(getattr(rag, 'CORPUS', []))
+            corpus, _ = runtime.get_snapshot()
+            corpus_size = len(corpus)
             with state["ingest_lock"]:
                 state["ingest_status"].update({'running': False, 'progress': 100, 'message': f'Selesai! {len(all_chunks)} chunk dari {len(files)} file diindeks.', 'last_result': 'ok', 'docs_count': corpus_size})
         except Exception as e:

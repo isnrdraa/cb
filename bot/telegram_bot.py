@@ -139,7 +139,7 @@ async def cmd_help(update: Update, context: ContextTypes.DEFAULT_TYPE):
     await send_formatted(update, HELP_TEXT)
 
 async def cmd_stats(update: Update, context: ContextTypes.DEFAULT_TYPE):
-    corpus = getattr(rag, "CORPUS", [])
+    corpus = rag.get_corpus_snapshot()
     sources_count = {}
     for doc in corpus:
         src = doc.get("source", "unknown")
@@ -292,7 +292,7 @@ def main():
         sys.exit(1)
 
     app = create_app()
-    print_banner(docs=len(rag.CORPUS))
+    print_banner(docs=rag.get_corpus_size())
     app.run_polling(allowed_updates=Update.ALL_TYPES)
 
 if __name__ == "__main__":

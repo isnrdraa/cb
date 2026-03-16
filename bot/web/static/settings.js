@@ -276,52 +276,6 @@ async function restartServer() {
     }
 }
 
-async function updateGroundTruth() {
-    const query = document.getElementById('gt-query').value.trim();
-    const idsRaw = document.getElementById('gt-ids').value.trim();
-
-    if (!query) {
-        showToast('Query tidak boleh kosong', 'error');
-        return;
-    }
-    if (!idsRaw) {
-        showToast('Doc IDs ground truth tidak boleh kosong', 'error');
-        return;
-    }
-
-    const groundTruth = idsRaw.split(',').map(s => s.trim()).filter(s => s.length > 0);
-    if (groundTruth.length === 0) {
-        showToast('Masukkan setidaknya satu Doc ID', 'error');
-        return;
-    }
-
-    const btn = document.getElementById('btn-update-gt');
-    btn.textContent = '⏳ Menyimpan...';
-    btn.disabled = true;
-
-    try {
-        const res = await fetch('/api/eval/update_ground_truth', {
-            method: 'POST',
-            headers: { 'Content-Type': 'application/json' },
-            body: JSON.stringify({ query, ground_truth: groundTruth })
-        });
-        const data = await res.json();
-        if (res.ok) {
-            showToast(`Ground truth berhasil diperbarui untuk: "${query}"`, 'success');
-            document.getElementById('gt-query').value = '';
-            document.getElementById('gt-ids').value = '';
-        } else {
-            showToast(data.error || 'Gagal update ground truth', 'error');
-        }
-    } catch (e) {
-        console.error('Update ground truth error:', e);
-        showToast('Gagal menghubungi server', 'error');
-    } finally {
-        btn.textContent = '📝 Update Ground Truth';
-        btn.disabled = false;
-    }
-}
-
 function showToast(message, type = 'success') {
     const existing = document.querySelector('.toast');
     if (existing) existing.remove();

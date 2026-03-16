@@ -24,14 +24,15 @@ def print_banner():
 
 def print_stats():
     """Print system statistics"""
+    corpus = rag.get_corpus_snapshot()
     print("\n[STATS] Statistik Sistem:")
-    print(f"  Total dokumen: {len(rag.CORPUS)}")
+    print(f"  Total dokumen: {len(corpus)}")
     
-    if rag.CORPUS:
+    if corpus:
         # Count by source
         sources = {}
         sections = {}
-        for doc in rag.CORPUS:
+        for doc in corpus:
             src = doc.get("source", "unknown")
             sec = doc.get("section", "unknown")
             sources[src] = sources.get(src, 0) + 1
@@ -130,4 +131,3 @@ def main():
 
 if __name__ == "__main__":
     main()
-
