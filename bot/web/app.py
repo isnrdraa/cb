@@ -17,7 +17,7 @@ from collections import defaultdict
 sys.path.insert(0, str(Path(__file__).resolve().parents[2]))
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 
-from flask import Flask, render_template, request, jsonify, session, redirect, url_for
+from flask import Flask, render_template, request, jsonify, session, redirect, url_for, g
 from flask_cors import CORS
 from rag import core as rag
 from rag import config as cfg
@@ -27,7 +27,7 @@ from bot.web.routes_chat import register_chat_routes
 from bot.web.routes_admin import register_admin_routes
 from bot.web.routes_documents import create_document_state, register_document_routes
 from bot.web.routes_maintenance import register_maintenance_routes
-from bot.web.services.admin_service import build_startup_summary
+from bot.web.services.admin_service import build_runtime_checks, build_startup_summary
 from tools.eval_logging import log_eval_event, sync_labeled_from_logs, EVAL_LOG_JSON
 
 # Load .env jika ada
@@ -69,6 +69,31 @@ def require_admin_api(fn):
 # Logging Config
 log = logging.getLogger('werkzeug')
 log.setLevel(logging.WARNING)
+app_logger = logging.getLogger("fti_web")
+app_logger.setLevel(logging.INFO)
+
+
+@app.before_request
+def _before_request_logging():
+    g.request_start = time.time()
+    g.request_id = uuid.uuid4().hex[:12]
+
+
+@app.after_request
+def _after_request_logging(response):
+    request_id = getattr(g, "request_id", "-")
+    start = getattr(g, "request_start", None)
+    latency_ms = int((time.time() - start) * 1000) if start else -1
+    response.headers["X-Request-ID"] = request_id
+    app_logger.info(
+        "[req=%s] %s %s -> %s (%sms)",
+        request_id,
+        request.method,
+        request.path,
+        response.status_code,
+        latency_ms,
+    )
+    return response
 
 # Rate Limiting (in-memory, per browser_id)
 _rate_store: dict = defaultdict(list)
@@ -572,6 +597,24 @@ def print_banner():
     print("  Press Ctrl+C to stop\n")
 
 
+def run_startup_checks():
+    db_ok = True
+    db_error = ""
+    try:
+        conn = conv.get_connection()
+        conn.close()
+    except Exception as e:
+        db_ok = False
+        db_error = str(e)
+
+    print("-" * 55)
+    print("  Startup Checks")
+    print("-" * 55)
+    for line in build_runtime_checks(cfg, rag, db_ok, db_error):
+        print(line)
+    print("-" * 55)
+
+
 if __name__ == '__main__':
     print("[Web] Initializing RAG system...")
     rag.initialize()
@@ -581,5 +624,6 @@ if __name__ == '__main__':
     load_persistent_settings()
 
     print_banner()
+    run_startup_checks()
 
     app.run(debug=False, host='0.0.0.0', port=5000)

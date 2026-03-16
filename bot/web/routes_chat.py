@@ -1,9 +1,12 @@
 import json
+import logging
 import time
 import uuid
 
 from bot.web.services.chat_service import build_chat_response, ensure_time_ms, resolve_browser_id
 from tools.eval_logging import log_eval_event
+
+logger = logging.getLogger("fti_web.chat")
 
 
 def register_chat_routes(app, request, jsonify, session, rag, cfg, conv, get_current_model, is_rate_limited):
@@ -118,12 +121,21 @@ def register_chat_routes(app, request, jsonify, session, rag, cfg, conv, get_cur
             history_for_llm = None if rag.is_role_query(query) else history
             result = rag.answer_query_with_history(query, conversation_history=history_for_llm, return_sources=True)
             result = ensure_time_ms(result, req_start)
+            logger.info(
+                "chat_fallback query=%r chat_id=%s docs=%s retrieval_ms=%s llm_ms=%s",
+                query,
+                chat_id,
+                len(result.get('retrieved_docs', [])),
+                result.get('retrieval_ms', 0),
+                result.get('llm_ms', 0),
+            )
             conv.add_message(chat_id, "user", query)
             conv.add_message(chat_id, "assistant", result.get('answer', ''))
             log_eval_event(query, result, extra={"ground_truth": ground_truth, "intent": intent, "status": "success"})
             return jsonify(build_chat_response(result, chat_id, get_current_model()))
         except Exception as e:
             print(f"[Web] Error: {e}")
+            logger.error("chat_fallback error_category=%s message=%s", type(e).__name__, e)
             log_eval_event(query, {"answer": "", "retrieved_docs": [], "time_ms": int((time.time() - req_start) * 1000) if 'req_start' in locals() else 0, "retrieval_ms": 0, "llm_ms": 0}, extra={"ground_truth": ground_truth, "intent": intent, "status": "error"})
             return jsonify({'error': str(e)}), 500
 

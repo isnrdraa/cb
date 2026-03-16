@@ -14,9 +14,11 @@ from rag import embeddings as emb
 from rag.llm import call_llm
 from rag import runtime
 from rag.retrieval import (
+    clear_retrieval_cache,
     hybrid_retrieve as _hybrid_retrieve,
     is_role_query,
     is_visi_misi_query,
+    prepare_corpus,
     semantic_search as _semantic_search,
 )
 
@@ -30,7 +32,7 @@ def build_index(force_rebuild: bool = False):
         if not force_rebuild and runtime.INDEX is not None:
             return
 
-        new_corpus = load_all_data()
+        new_corpus = prepare_corpus(load_all_data())
         if not new_corpus:
             raise RuntimeError("Corpus kosong!")
 
@@ -51,6 +53,7 @@ def build_index(force_rebuild: bool = False):
                     new_index = faiss.IndexFlatIP(embeddings.shape[1])
                     new_index.add(embeddings)
                     runtime.swap_index(new_corpus, new_index)
+                    clear_retrieval_cache()
                     logger.info(f"Index built from cache: {len(runtime.CORPUS)} docs (0 API calls)")
                     return
 
@@ -87,6 +90,7 @@ def build_index(force_rebuild: bool = False):
         new_index = faiss.IndexFlatIP(embeddings.shape[1])
         new_index.add(embeddings)
         runtime.swap_index(new_corpus, new_index)
+        clear_retrieval_cache()
         logger.info(f"Index built: {len(runtime.CORPUS)} docs")
 
 

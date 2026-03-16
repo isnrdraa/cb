@@ -31,3 +31,14 @@ def build_startup_summary(cfg, rag, get_current_model) -> list[str]:
         f"  Embed Model  : {cfg.EMBED_MODEL}",
         f"  Documents    : {len(getattr(rag, 'CORPUS', []))}",
     ]
+
+
+def build_runtime_checks(cfg, rag, db_ok: bool, db_error: str = "") -> list[str]:
+    checks = [
+        f"  Provider Active : {cfg.LLM_PROVIDER}",
+        f"  Embedding Active: {cfg.EMBED_PROVIDER}/{cfg.EMBED_MODEL}",
+        f"  Corpus Loaded   : {len(getattr(rag, 'CORPUS', []))}",
+        f"  Query Cache     : {'enabled' if getattr(rag, 'QUERY_CACHE', None) is not None else 'disabled'}",
+        f"  Database        : {'ok' if db_ok else f'error ({db_error})'}",
+    ]
+    return checks

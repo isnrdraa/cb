@@ -1,9 +1,11 @@
 import re
+from copy import deepcopy
 from typing import Dict, List, Optional
 
 import faiss
 import numpy as np
 
+from rag.cache import QueryCache
 from rag import config as cfg
 from rag import embeddings as emb
 
@@ -55,6 +57,33 @@ _VISI_MISI_KEYWORDS = [
     "fokus fti", "goals fti",
     "mau kemana fti", "ke mana fti",
 ]
+
+RETRIEVAL_CACHE = QueryCache(cfg.CACHE_MAX_SIZE, cfg.CACHE_TTL_SECONDS) if cfg.ENABLE_QUERY_CACHE else None
+
+
+def clear_retrieval_cache():
+    if RETRIEVAL_CACHE is not None:
+        RETRIEVAL_CACHE.clear()
+
+
+def prepare_corpus(corpus: List[Dict]) -> List[Dict]:
+    prepared = []
+    for doc in corpus:
+        metadata = doc.get("metadata", {}) or {}
+        lexical_blob = " ".join([
+            (metadata.get("program") or ""),
+            " ".join(metadata.get("keywords", [])) if isinstance(metadata.get("keywords"), list) else "",
+            (doc.get("id") or ""),
+            (doc.get("section") or ""),
+            (doc.get("title") or ""),
+            (doc.get("text") or ""),
+            (doc.get("url") or ""),
+        ]).lower()
+        new_doc = doc.copy()
+        new_doc["_lexical_blob"] = lexical_blob
+        new_doc["_keyword_tokens"] = set(re.findall(r"\w+", lexical_blob))
+        prepared.append(new_doc)
+    return prepared
 
 
 def expand_query(query: str) -> str:
@@ -123,6 +152,35 @@ def lexical_score(doc: Dict, keywords: set) -> float:
         return 0.0
 
     metadata = doc.get("metadata", {})
+    lexical_blob = doc.get("_lexical_blob", "")
+    keyword_tokens = doc.get("_keyword_tokens")
+    if lexical_blob and keyword_tokens is not None:
+        score = 0.0
+        title = (doc.get("title") or "").lower()
+        section = (doc.get("section") or "").lower()
+        text = (doc.get("text") or "").lower()
+        url = (doc.get("url") or "").lower()
+        program = (metadata.get("program") or "").lower()
+        metadata_keywords = " ".join(metadata.get("keywords", [])).lower() if isinstance(metadata.get("keywords"), list) else ""
+        doc_id = (doc.get("id") or "").lower()
+        for kw in keywords:
+            if kw in program:
+                score += 1.0
+            if kw in metadata_keywords:
+                score += 1.0
+            if kw in doc_id:
+                score += 1.0
+            if kw in section:
+                score += 1.0
+            if kw in title:
+                score += 1.0
+            if kw in keyword_tokens:
+                score += min(text.count(kw) * 0.3, 1.0)
+                score += min(url.count(kw) * 0.5, 1.0)
+        if section == "visi_misi" and any(k in " ".join(keywords) for k in ["visi", "misi"]):
+            score += 2.0
+        return score
+
     fields = {
         "program": (metadata.get("program") or "").lower(),
         "keywords": " ".join(metadata.get("keywords", [])).lower() if isinstance(metadata.get("keywords"), list) else "",
@@ -188,6 +246,12 @@ def hybrid_retrieve(query: str, corpus_snapshot: List[Dict], index_snapshot: "fa
     query = query.strip()
     if not query:
         return []
+
+    cache_key = f"topk={top_k_val}|query={query.lower().strip()}"
+    if RETRIEVAL_CACHE is not None:
+        cached = RETRIEVAL_CACHE.get(cache_key)
+        if cached is not None:
+            return [deepcopy(doc) for doc in cached]
 
     is_vm = is_visi_misi_query(query)
     is_role = is_role_query(query)
@@ -262,5 +326,8 @@ def hybrid_retrieve(query: str, corpus_snapshot: List[Dict], index_snapshot: "fa
         boosted = [r for r in results if r.get("metadata", {}).get("section") == "visi_misi"]
         others = [r for r in results if r.get("metadata", {}).get("section") != "visi_misi"]
         results = boosted + others
+
+    if RETRIEVAL_CACHE is not None:
+        RETRIEVAL_CACHE.set(cache_key, [doc.copy() for doc in results])
 
     return results
