@@ -7,7 +7,7 @@ import time
 import logging
 import os
 import re
-import random
+import hmac
 import threading
 import shutil
 from pathlib import Path
@@ -17,7 +17,7 @@ from collections import defaultdict
 sys.path.insert(0, str(Path(__file__).resolve().parents[2]))
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 
-from flask import Flask, render_template, request, jsonify, session
+from flask import Flask, render_template, request, jsonify, session, redirect, url_for
 from flask_cors import CORS
 from rag import core as rag
 from rag import config as cfg
@@ -33,6 +33,32 @@ if _env_path.exists():
 app = Flask(__name__, static_folder='static', template_folder='templates')
 app.secret_key = os.getenv('FLASK_SECRET_KEY', 'fti-rag-dev-secret-please-change')
 CORS(app, supports_credentials=True)
+
+# Admin auth
+ADMIN_USERNAME = os.getenv("ADMIN_USERNAME", "admin").strip()
+ADMIN_PASSWORD = os.getenv("ADMIN_PASSWORD", "change-me").strip()
+
+
+def _is_admin_logged_in() -> bool:
+    return bool(session.get("is_admin") is True)
+
+
+def require_admin_page(fn):
+    @wraps(fn)
+    def wrapper(*args, **kwargs):
+        if not _is_admin_logged_in():
+            return redirect(url_for("admin_login_page"))
+        return fn(*args, **kwargs)
+    return wrapper
+
+
+def require_admin_api(fn):
+    @wraps(fn)
+    def wrapper(*args, **kwargs):
+        if not _is_admin_logged_in():
+            return jsonify({"error": "Unauthorized"}), 401
+        return fn(*args, **kwargs)
+    return wrapper
 
 # Logging Config
 log = logging.getLogger('werkzeug')
@@ -67,47 +93,6 @@ def _is_rate_limited(browser_id: str) -> bool:
     timestamps.append(now)
     return False
 
-
-# Greeting Detection
-_GREETING_RE = re.compile(
-    r'^(halo+!?|hai+!?|hi+!?|hei+!?|hello+!?|hey+!?'
-    r'|selamat\s+(pagi|siang|sore|malam|datang)'
-    r'|terima\s+kasih[\w\s!]*|makasih[\w\s!]*|thanks?[\w\s!]*'
-    r'|sama[\s-]sama[\w\s!]*|oke[\w\s!]*|ok[\w\s!]*|baik[\w\s!]*'
-    r'|\bsiap\b[\w\s!]*|mantap[\w\s!]*|bagus[\w\s!]*|keren[\w\s!]*'
-    r'|good\s+(morning|afternoon|evening|night)[\w\s!]*'
-    r'|assalamualaikum[\w\s]*|waalaikumsalam[\w\s]*'
-    r'|permisi[\w\s!]*'
-    r')$',
-    re.IGNORECASE
-)
-
-_GREETING_RESPONSES = [
-    "Halo! Saya asisten FTI UKSW. Ada yang bisa saya bantu terkait Fakultas Teknologi Informasi UKSW? 😊",
-    "Hai! Selamat datang di FTI UKSW Assistant. Silakan tanyakan apapun tentang FTI UKSW ya!",
-    "Halo! Ada yang ingin Anda ketahui tentang FTI UKSW? Saya siap membantu! 🎓",
-]
-
-_THANKS_RESPONSES = [
-    "Sama-sama! Senang bisa membantu. Ada lagi yang ingin Anda ketahui tentang FTI UKSW? 😊",
-    "Terima kasih kembali! Jangan ragu untuk bertanya jika ada yang ingin diketahui tentang FTI UKSW.",
-    "Sama-sama! Semoga informasinya bermanfaat. Ada pertanyaan lain? 🙏",
-]
-
-_THANKS_RE = re.compile(
-    r'^(terima\s+kasih|makasih|thanks?|sama[\s-]sama|good|bagus|mantap|keren)[\w\s!]*$',
-    re.IGNORECASE
-)
-
-
-def _get_greeting_response(message: str) -> str | None:
-    """Return respon sapaan jika message adalah greeting/thanks, else None."""
-    msg = message.strip()
-    if not _GREETING_RE.match(msg):
-        return None
-    if _THANKS_RE.match(msg):
-        return random.choice(_THANKS_RESPONSES)
-    return random.choice(_GREETING_RESPONSES)
 
 # Persistent Settings
 SETTINGS_FILE = Path(__file__).parent / 'settings.json'
@@ -246,18 +231,53 @@ def index():
     return render_template('index.html')
 
 
+@app.route('/docs')
+def docs_page():
+    return render_template('docs.html')
+
+
+@app.route('/admin/login')
+def admin_login_page():
+    if _is_admin_logged_in():
+        return redirect(url_for("settings_page"))
+    return render_template('admin_login.html')
+
+
+@app.route('/api/admin/login', methods=['POST'])
+def admin_login_api():
+    data = request.get_json(silent=True) or {}
+    username = (data.get("username") or "").strip()
+    password = (data.get("password") or "").strip()
+    if not username or not password:
+        return jsonify({"error": "Username dan password wajib diisi."}), 400
+
+    if hmac.compare_digest(username, ADMIN_USERNAME) and hmac.compare_digest(password, ADMIN_PASSWORD):
+        session["is_admin"] = True
+        return jsonify({"status": "ok"})
+    return jsonify({"error": "Kredensial admin tidak valid."}), 401
+
+
+@app.route('/api/admin/logout', methods=['POST'])
+def admin_logout_api():
+    session.pop("is_admin", None)
+    return jsonify({"status": "ok"})
+
+
 @app.route('/settings')
+@require_admin_page
 def settings_page():
     return render_template('settings.html')
 
 
 @app.route('/reports')
+@require_admin_page
 def reports_page():
     """Reports page."""
     return render_template('reports.html')
 
 
 @app.route('/api/reports', methods=['GET'])
+@require_admin_api
 def get_reports():
     """Reports API."""
     try:
@@ -364,7 +384,7 @@ def list_sessions():
 def create_session():
     """Create session."""
     try:
-        data = request.get_json() or {}
+        data = request.get_json(silent=True) or {}
         browser_id = data.get('browser_id', '').strip()
         if not browser_id:
             browser_id = str(uuid.uuid4())
@@ -379,7 +399,13 @@ def create_session():
 def get_session_messages(chat_id):
     """Get messages."""
     try:
-        messages = conv.get_full_history(chat_id)
+        browser_id = request.args.get('browser_id', '').strip()
+        if not browser_id:
+            return jsonify({'error': 'browser_id is required'}), 400
+
+        messages = conv.get_full_history_owned(chat_id, "web", browser_id)
+        if messages is None:
+            return jsonify({'error': 'Unauthorized'}), 403
         return jsonify({'messages': messages, 'chat_id': chat_id})
     except Exception as e:
         return jsonify({'error': str(e)}), 500
@@ -389,15 +415,14 @@ def get_session_messages(chat_id):
 def delete_session(chat_id):
     """Delete session."""
     try:
-        conv.clear_conversation(chat_id)
-        # Also delete the conversation record
-        conn = conv.get_connection()
-        try:
-            with conn.cursor() as cursor:
-                cursor.execute("DELETE FROM conversations WHERE id = %s", (chat_id,))
-            conn.commit()
-        finally:
-            conn.close()
+        data = request.get_json(silent=True) or {}
+        browser_id = (data.get('browser_id') or '').strip()
+        if not browser_id:
+            return jsonify({'error': 'browser_id is required'}), 400
+
+        deleted = conv.delete_conversation_owned(chat_id, "web", browser_id)
+        if not deleted:
+            return jsonify({'error': 'Unauthorized'}), 403
         return jsonify({'status': 'ok'})
     except Exception as e:
         return jsonify({'error': str(e)}), 500
@@ -407,11 +432,16 @@ def delete_session(chat_id):
 def vote_message(message_id):
     """Vote message."""
     try:
-        data = request.get_json() or {}
+        data = request.get_json(silent=True) or {}
         vote_value = data.get('vote')  # 1 or -1
+        browser_id = (data.get('browser_id') or '').strip()
         
         if vote_value not in [1, -1]:
             return jsonify({'error': 'Vote must be 1 (upvote) or -1 (downvote)'}), 400
+        if not browser_id:
+            return jsonify({'error': 'browser_id is required'}), 400
+        if not conv.is_message_owned_by_user(message_id, "web", browser_id):
+            return jsonify({'error': 'Unauthorized'}), 403
         
         conn = conv.get_connection()
         try:
@@ -459,7 +489,7 @@ def chat_stream():
     from flask import Response
     import requests as req_lib
 
-    data = request.get_json()
+    data = request.get_json(silent=True) or {}
     query = data.get('message', '').strip()
     chat_id = data.get('chat_id', '').strip()
     ground_truth = data.get('ground_truth', [])
@@ -480,25 +510,35 @@ def chat_stream():
     # Get or create chat session
     if not chat_id:
         chat_id = conv.create_new_conversation("web", browser_id)
+    elif not conv.is_conversation_owned_by_user(chat_id, "web", browser_id):
+        return jsonify({'error': 'Unauthorized chat_id'}), 403
 
     def generate():
         start_time = time.time()
         full_answer = ""
 
         try:
-            # Shortcut untuk sapaan/pesan kasual — lewati RAG retrieval
-            greeting_response = _get_greeting_response(query)
-            if greeting_response:
-                full_answer = greeting_response
-                # Simpan ke DB DULU sebelum stream agar tidak hilang jika koneksi putus
-                conv.add_message(chat_id, "user", query)
-                conv.add_message(chat_id, "assistant", full_answer)
-                yield f"data: {json.dumps({'type': 'content', 'text': full_answer, 'chat_id': chat_id})}\n\n"
-                yield f"data: {json.dumps({'type': 'done', 'time_ms': int((time.time() - start_time) * 1000), 'chat_id': chat_id})}\n\n"
-                return
-
             # Get conversation history
             history = conv.get_history(chat_id)
+            disable_history_for_query = rag.is_role_query(query)
+            history_for_llm = [] if disable_history_for_query else history
+            allow_query_cache = (not history) or disable_history_for_query
+
+            # Query cache shortcut untuk query tanpa konteks history (atau role query)
+            if allow_query_cache and rag.QUERY_CACHE is not None:
+                cached = rag.QUERY_CACHE.get(query)
+                if cached:
+                    cached_answer = (cached.get("answer") or "").strip()
+                    cached_sources = (cached.get("sources") or "").strip()
+                    if cached_answer:
+                        conv.add_message(chat_id, "user", query)
+                        assistant_message_id = conv.add_message(chat_id, "assistant", cached_answer)
+                        yield f"data: {json.dumps({'type': 'status', 'message': 'Menggunakan jawaban cache...', 'chat_id': chat_id})}\n\n"
+                        yield f"data: {json.dumps({'type': 'content', 'text': cached_answer, 'chat_id': chat_id})}\n\n"
+                        if cached_sources:
+                            yield f"data: {json.dumps({'type': 'sources', 'text': cached_sources, 'docs_count': 0})}\n\n"
+                        yield f"data: {json.dumps({'type': 'done', 'time_ms': int((time.time() - start_time) * 1000), 'chat_id': chat_id, 'message_id': assistant_message_id})}\n\n"
+                        return
 
             # Retrieval
             yield f"data: {json.dumps({'type': 'status', 'message': 'Mencari dokumen...', 'chat_id': chat_id})}\n\n"
@@ -552,7 +592,7 @@ def chat_stream():
                     "X-Title": cfg.OPENROUTER_SITE_NAME,
                 }
                 messages = [{"role": "system", "content": cfg.SYSTEM_PROMPT}]
-                for msg in history:
+                for msg in history_for_llm:
                     messages.append({"role": msg["role"], "content": msg["content"]})
                 messages.append({"role": "user", "content": prompt})
 
@@ -571,6 +611,7 @@ def chat_stream():
                     stream=True,
                     timeout=60
                 )
+                response.raise_for_status()
 
                 for line in response.iter_lines():
                     if line:
@@ -624,6 +665,7 @@ def chat_stream():
                     cfg.OLLAMA_API, json=payload, stream=True,
                     timeout=(5, cfg.OLLAMA_TIMEOUT)
                 )
+                response.raise_for_status()
 
                 for line in response.iter_lines():
                     if line:
@@ -636,9 +678,24 @@ def chat_stream():
                         if chunk.get('done'):
                             break
 
+            full_answer = full_answer.strip()
+            if not full_answer:
+                raise RuntimeError("LLM tidak mengembalikan jawaban.")
+
             # Save to DB
             conv.add_message(chat_id, "user", query)
             assistant_message_id = conv.add_message(chat_id, "assistant", full_answer)
+
+            if allow_query_cache and rag.QUERY_CACHE is not None:
+                rag.QUERY_CACHE.set(query, {
+                    "answer": full_answer,
+                    "sources": sources,
+                    "retrieved_docs": [],
+                    "time_ms": 0,
+                    "cache_hit": False,
+                    "retrieval_ms": retrieval_ms,
+                    "llm_ms": 0,
+                })
 
 
             total_ms = int((time.time() - start_time) * 1000)
@@ -688,7 +745,7 @@ def chat_stream():
 
 @app.route('/api/chat', methods=['POST'])
 def chat():
-    data = request.get_json()
+    data = request.get_json(silent=True) or {}
     query = data.get('message', '').strip()
     chat_id = data.get('chat_id', '').strip()
     ground_truth = data.get('ground_truth', [])
@@ -706,23 +763,12 @@ def chat():
 
         if not chat_id:
             chat_id = conv.create_new_conversation("web", browser_id)
-
-        # Shortcut untuk sapaan/pesan kasual
-        greeting_response = _get_greeting_response(query)
-        if greeting_response:
-            conv.add_message(chat_id, "user", query)
-            conv.add_message(chat_id, "assistant", greeting_response)
-            return jsonify({
-                'answer': greeting_response,
-                'sources': '',
-                'time_ms': 0,
-                'docs_count': 0,
-                'model_used': _get_current_model(),
-                'chat_id': chat_id,
-            })
+        elif not conv.is_conversation_owned_by_user(chat_id, "web", browser_id):
+            return jsonify({'error': 'Unauthorized chat_id'}), 403
 
         history = conv.get_history(chat_id)
-        result = rag.answer_query_with_history(query, conversation_history=history, return_sources=True)
+        history_for_llm = None if rag.is_role_query(query) else history
+        result = rag.answer_query_with_history(query, conversation_history=history_for_llm, return_sources=True)
 
         if "time_ms" not in result:
             result["time_ms"] = int((time.time() - req_start) * 1000)
@@ -775,7 +821,9 @@ def chat():
 @app.route('/api/config', methods=['GET', 'POST'])
 def config_api():
     if request.method == 'POST':
-        data = request.get_json()
+        if not _is_admin_logged_in():
+            return jsonify({'error': 'Unauthorized'}), 401
+        data = request.get_json(silent=True) or {}
         _apply_settings(data)
 
         # Build current state for saving
@@ -817,6 +865,7 @@ def config_api():
 
 
 @app.route('/api/stats', methods=['GET'])
+@require_admin_api
 def get_stats():
     corpus = getattr(rag, 'CORPUS', [])
     cache = getattr(rag, 'QUERY_CACHE', None)
@@ -832,9 +881,14 @@ def get_stats():
 def reset_conversation():
     """Reset session."""
     try:
-        data = request.get_json() or {}
+        data = request.get_json(silent=True) or {}
         chat_id = data.get('chat_id', '')
+        browser_id = (data.get('browser_id') or '').strip()
         if chat_id:
+            if not browser_id:
+                return jsonify({'error': 'browser_id is required'}), 400
+            if not conv.is_conversation_owned_by_user(chat_id, "web", browser_id):
+                return jsonify({'error': 'Unauthorized'}), 403
             conv.clear_conversation(chat_id)
             return jsonify({'status': 'ok', 'message': 'Chat cleared'})
         return jsonify({'status': 'ok', 'message': 'No active chat'})
@@ -972,12 +1026,14 @@ def _run_ingest_background():
 
 
 @app.route('/documents')
+@require_admin_page
 def documents_page():
     """Halaman manajemen dokumen RAG."""
     return render_template('documents.html')
 
 
 @app.route('/api/documents', methods=['GET'])
+@require_admin_api
 def list_documents():
     """List semua file dokumen di DOCUMENTS_DIR."""
     try:
@@ -999,6 +1055,7 @@ def list_documents():
 
 
 @app.route('/api/documents/upload', methods=['POST'])
+@require_admin_api
 def upload_document():
     """Upload dokumen baru, lalu trigger ingest di background."""
     try:
@@ -1034,6 +1091,7 @@ def upload_document():
 
 
 @app.route('/api/documents/<path:filename>', methods=['DELETE'])
+@require_admin_api
 def delete_document(filename):
     """Hapus dokumen, lalu trigger re-ingest di background."""
     try:
@@ -1064,6 +1122,7 @@ def delete_document(filename):
 
 
 @app.route('/api/documents/status', methods=['GET'])
+@require_admin_api
 def ingest_status():
     """Polling status background ingest job."""
     with _ingest_lock:
@@ -1073,26 +1132,30 @@ def ingest_status():
 # Server Management APIs
 
 @app.route('/api/server/restart', methods=['POST'])
+@require_admin_api
 def restart_server():
-    """Restart server. Hanya bekerja saat debug mode aktif (reloader berjalan)."""
+    """Restart server process."""
     try:
-        if not app.debug:
-            return jsonify({'error': 'Restart hanya tersedia dalam debug mode'}), 400
-
         print("\n[Web] ⟳ Server restart requested from web UI...")
 
-        def delayed_exit():
+        def delayed_restart():
             import time as t
             t.sleep(0.5)
-            os._exit(3)  # Exit child process; reloader akan restart otomatis
+            try:
+                # Restart current Python process regardless of debug mode.
+                os.execv(sys.executable, [sys.executable, *sys.argv])
+            except Exception as ex:
+                print(f"[Web] Restart fallback (exit): {ex}")
+                os._exit(0)
 
-        threading.Thread(target=delayed_exit, daemon=True).start()
+        threading.Thread(target=delayed_restart, daemon=True).start()
         return jsonify({'status': 'ok', 'message': 'Server sedang restart...'})
     except Exception as e:
         return jsonify({'error': str(e)}), 500
 
 
 @app.route('/api/cache/rebuild', methods=['POST'])
+@require_admin_api
 def rebuild_cache():
     """Hapus embedding cache dan rebuild index."""
     try:
@@ -1122,6 +1185,7 @@ def rebuild_cache():
 
 
 @app.route('/api/eval/update_ground_truth', methods=['POST'])
+@require_admin_api
 def update_ground_truth():
     """
     Update ground_truth untuk log entry yang sudah ada di eval_logs.json.
@@ -1134,7 +1198,7 @@ def update_ground_truth():
     }
     """
     try:
-        data = request.get_json()
+        data = request.get_json(silent=True) or {}
         query = data.get('query', '').strip()
         timestamp = data.get('timestamp', '').strip()
         ground_truth = data.get('ground_truth', [])

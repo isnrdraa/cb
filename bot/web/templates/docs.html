@@ -1,0 +1,420 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Docs - FTI RAG Assistant</title>
+    <meta name="description" content="Dokumentasi penggunaan dan teknis FTI RAG Assistant">
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
+    <link rel="stylesheet" href="{{ url_for('static', filename='style.css') }}">
+    <style>
+        body.docs-page {
+            overflow: auto;
+            background: var(--bg-secondary);
+        }
+        .docs-topbar {
+            position: sticky;
+            top: 0;
+            z-index: 10;
+            background: var(--bg-primary);
+            border-bottom: 1px solid var(--border-color);
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            gap: 12px;
+            padding: 12px 20px;
+        }
+        .docs-shell {
+            max-width: 1280px;
+            margin: 0 auto;
+            padding: 20px;
+            display: grid;
+            grid-template-columns: 290px minmax(0, 1fr);
+            gap: 18px;
+            align-items: start;
+        }
+        .docs-sidebar {
+            position: sticky;
+            top: 78px;
+            background: var(--bg-primary);
+            border: 1px solid var(--border-color);
+            border-radius: var(--radius-lg);
+            padding: 16px;
+            box-shadow: var(--shadow-sm);
+        }
+        .docs-sidebar h2 {
+            font-size: 14px;
+            margin-bottom: 10px;
+        }
+        .docs-menu-group {
+            margin-bottom: 12px;
+        }
+        .docs-menu-title {
+            font-size: 12px;
+            color: var(--text-muted);
+            text-transform: uppercase;
+            letter-spacing: 0.5px;
+            margin-bottom: 6px;
+        }
+        .docs-menu,
+        .docs-submenu {
+            list-style: none;
+            padding: 0;
+            margin: 0;
+        }
+        .docs-menu li,
+        .docs-submenu li {
+            margin-bottom: 4px;
+        }
+        .docs-menu a,
+        .docs-submenu a {
+            display: block;
+            text-decoration: none;
+            color: var(--text-secondary);
+            border-radius: var(--radius-sm);
+            transition: var(--transition);
+        }
+        .docs-menu a {
+            padding: 8px 10px;
+            font-size: 13px;
+            font-weight: 600;
+            background: var(--bg-secondary);
+            border: 1px solid var(--border-light);
+        }
+        .docs-submenu {
+            margin-left: 10px;
+            margin-top: 6px;
+            border-left: 2px solid var(--border-light);
+            padding-left: 8px;
+        }
+        .docs-submenu a {
+            padding: 6px 8px;
+            font-size: 13px;
+            border: 1px solid transparent;
+        }
+        .docs-menu a:hover,
+        .docs-submenu a:hover {
+            color: var(--text-primary);
+            background: var(--bg-hover);
+            border-color: var(--border-color);
+        }
+        .docs-content {
+            min-width: 0;
+        }
+        .docs-card {
+            background: var(--bg-primary);
+            border: 1px solid var(--border-color);
+            border-radius: var(--radius-lg);
+            padding: 22px;
+            margin-bottom: 14px;
+        }
+        .docs-card h2 {
+            font-size: 18px;
+            margin-bottom: 4px;
+        }
+        .docs-card h3 {
+            font-size: 15px;
+            margin: 18px 0 8px;
+        }
+        .docs-desc {
+            margin: 0 0 14px;
+            color: var(--text-muted);
+            font-size: 13px;
+            line-height: 1.55;
+        }
+        .docs-list {
+            margin: 0 0 8px 20px;
+            color: var(--text-secondary);
+            font-size: 14px;
+            line-height: 1.7;
+        }
+        .docs-list li {
+            margin-bottom: 6px;
+        }
+        .docs-code {
+            font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+            font-size: 12px;
+            border: 1px solid var(--border-color);
+            border-radius: 999px;
+            background: var(--bg-tertiary);
+            color: var(--text-primary);
+            padding: 2px 8px;
+            display: inline-block;
+        }
+        .docs-grid {
+            display: grid;
+            grid-template-columns: repeat(auto-fit, minmax(240px, 1fr));
+            gap: 10px;
+            margin-top: 6px;
+        }
+        .docs-panel {
+            border: 1px solid var(--border-color);
+            border-radius: var(--radius-md);
+            background: var(--bg-secondary);
+            padding: 12px;
+        }
+        .docs-panel strong {
+            display: block;
+            margin-bottom: 4px;
+            font-size: 13px;
+        }
+        .docs-panel p {
+            margin: 0;
+            color: var(--text-secondary);
+            font-size: 13px;
+            line-height: 1.5;
+        }
+        .docs-table {
+            width: 100%;
+            border-collapse: collapse;
+            margin-top: 8px;
+            font-size: 13px;
+        }
+        .docs-table th,
+        .docs-table td {
+            border: 1px solid var(--border-color);
+            text-align: left;
+            padding: 8px 10px;
+            vertical-align: top;
+        }
+        .docs-table th {
+            background: var(--bg-tertiary);
+            font-weight: 600;
+        }
+        .docs-table td {
+            color: var(--text-secondary);
+        }
+        .docs-note {
+            margin-top: 10px;
+            font-size: 12px;
+            color: var(--text-muted);
+            line-height: 1.5;
+        }
+        @media (max-width: 980px) {
+            .docs-shell {
+                grid-template-columns: 1fr;
+            }
+            .docs-sidebar {
+                position: static;
+            }
+        }
+    </style>
+</head>
+<body class="docs-page">
+    <header class="docs-topbar">
+        <a href="/" class="back-link">
+            <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                <line x1="19" y1="12" x2="5" y2="12"></line>
+                <polyline points="12 19 5 12 12 5"></polyline>
+            </svg>
+            Kembali ke Chat
+        </a>
+        <h1 style="font-size:18px; margin:0;">Dokumentasi FTI RAG</h1>
+        <div></div>
+    </header>
+
+    <div class="docs-shell">
+        <aside class="docs-sidebar">
+            <h2>Menu Dokumentasi</h2>
+
+            <div class="docs-menu-group">
+                <div class="docs-menu-title">User Guide</div>
+                <ul class="docs-menu">
+                    <li><a href="#user-overview">Pengantar Penggunaan</a></li>
+                </ul>
+                <ul class="docs-submenu">
+                    <li><a href="#user-start">Langkah Cepat Mulai</a></li>
+                    <li><a href="#user-tips">Tips Bertanya</a></li>
+                    <li><a href="#user-errors">Masalah Umum & Solusi</a></li>
+                </ul>
+            </div>
+
+            <div class="docs-menu-group">
+                <div class="docs-menu-title">Technical Docs</div>
+                <ul class="docs-menu">
+                    <li><a href="#tech-overview">Arsitektur Sistem</a></li>
+                </ul>
+                <ul class="docs-submenu">
+                    <li><a href="#tech-flow">Alur Kerja End-to-End</a></li>
+                    <li><a href="#tech-stack">Tech Stack</a></li>
+                    <li><a href="#tech-api">API Reference</a></li>
+                    <li><a href="#tech-security">Catatan Akses & Security</a></li>
+                </ul>
+            </div>
+        </aside>
+
+        <main class="docs-content">
+            <section class="docs-card" id="user-overview">
+                <h2>1. Dokumentasi Cara Penggunaan (User Umum)</h2>
+                <p class="docs-desc">
+                    Bagian ini untuk mahasiswa/pengguna umum yang ingin memakai chatbot untuk informasi FTI UKSW.
+                </p>
+
+                <h3 id="user-start">Langkah Cepat Mulai</h3>
+                <ol class="docs-list">
+                    <li>Buka halaman chat utama.</li>
+                    <li>Ketik pertanyaan di kolom input.</li>
+                    <li>Tunggu jawaban AI muncul (streaming).</li>
+                    <li>Lihat waktu respons di bawah jawaban.</li>
+                    <li>Gunakan fitur riwayat chat untuk membuka sesi lama.</li>
+                </ol>
+
+                <h3 id="user-tips">Tips Bertanya Agar Jawaban Akurat</h3>
+                <ul class="docs-list">
+                    <li>Gunakan pertanyaan spesifik: <span class="docs-code">siapa dekan fti</span>, <span class="docs-code">kaprodi s1 teknik informatika</span>.</li>
+                    <li>Satu pesan sebaiknya satu topik.</li>
+                    <li>Jika salah jawab, ulangi dengan keyword yang lebih jelas.</li>
+                    <li>Typo ringan tetap bisa dipahami, tapi ejaan jelas tetap lebih baik.</li>
+                </ul>
+
+                <h3 id="user-errors">Masalah Umum & Solusi</h3>
+                <div class="docs-grid">
+                    <div class="docs-panel">
+                        <strong>Jawaban tidak sesuai</strong>
+                        <p>Persempit pertanyaan dan sebutkan prodi/topik secara eksplisit.</p>
+                    </div>
+                    <div class="docs-panel">
+                        <strong>Respons lama</strong>
+                        <p>Coba ulangi pertanyaan, atau tunggu karena retrieval+LLM berjalan bertahap.</p>
+                    </div>
+                    <div class="docs-panel">
+                        <strong>Tidak ada jawaban</strong>
+                        <p>Periksa koneksi dan ulangi pertanyaan dengan format yang lebih jelas.</p>
+                    </div>
+                </div>
+            </section>
+
+            <section class="docs-card" id="tech-overview">
+                <h2>2. Dokumentasi Cara Kerja, Alur Kerja, dan Flow</h2>
+                <p class="docs-desc">
+                    Bagian teknis untuk developer/admin terkait arsitektur dan proses request di sistem.
+                </p>
+
+                <h3 id="tech-flow">Alur End-to-End</h3>
+                <ol class="docs-list">
+                    <li>Frontend mengirim pertanyaan ke <span class="docs-code">/api/chat/stream</span>.</li>
+                    <li>Backend memvalidasi payload, session, ownership, dan rate-limit.</li>
+                    <li>Engine menjalankan retrieval hybrid (semantic + lexical + boosting tertentu).</li>
+                    <li>Context terpilih dimasukkan ke prompt.</li>
+                    <li>LLM menghasilkan jawaban (streaming).</li>
+                    <li>Jawaban dan pesan user disimpan ke database percakapan.</li>
+                </ol>
+
+                <div class="docs-grid">
+                    <div class="docs-panel">
+                        <strong>Layer UI</strong>
+                        <p>Vanilla JS + SSE reader untuk update jawaban token demi token.</p>
+                    </div>
+                    <div class="docs-panel">
+                        <strong>Layer API</strong>
+                        <p>Flask menangani route, auth admin, session, dan orchestration.</p>
+                    </div>
+                    <div class="docs-panel">
+                        <strong>Layer Retrieval</strong>
+                        <p>FAISS index + scoring hybrid untuk memilih konteks dokumen.</p>
+                    </div>
+                    <div class="docs-panel">
+                        <strong>Layer Data</strong>
+                        <p>MySQL menyimpan percakapan, sesi, dan vote jawaban.</p>
+                    </div>
+                </div>
+            </section>
+
+            <section class="docs-card" id="tech-stack">
+                <h2>3. Dokumentasi Tech Stack</h2>
+                <ul class="docs-list">
+                    <li>Backend: Python + Flask + Flask-CORS.</li>
+                    <li>RAG Engine: FAISS, sentence-transformers, custom hybrid retrieval.</li>
+                    <li>LLM/Embedding Provider: OpenRouter (utama), opsi Gemini/Ollama.</li>
+                    <li>Database: MySQL (conversation, sessions, votes).</li>
+                    <li>Frontend: HTML + CSS + vanilla JavaScript.</li>
+                </ul>
+            </section>
+
+            <section class="docs-card" id="tech-api">
+                <h2>4. Dokumentasi API</h2>
+                <p class="docs-desc">Karena API tersedia, endpoint utama dirangkum di bawah ini.</p>
+
+                <table class="docs-table">
+                    <thead>
+                        <tr>
+                            <th>Method</th>
+                            <th>Endpoint</th>
+                            <th>Keterangan</th>
+                            <th>Akses</th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        <tr>
+                            <td>POST</td>
+                            <td>/api/chat/stream</td>
+                            <td>Endpoint chat utama berbasis streaming (SSE).</td>
+                            <td>User</td>
+                        </tr>
+                        <tr>
+                            <td>POST</td>
+                            <td>/api/chat</td>
+                            <td>Fallback non-streaming.</td>
+                            <td>User</td>
+                        </tr>
+                        <tr>
+                            <td>GET / POST</td>
+                            <td>/api/sessions, /api/sessions/new</td>
+                            <td>List sesi dan buat sesi chat baru.</td>
+                            <td>User</td>
+                        </tr>
+                        <tr>
+                            <td>GET / POST</td>
+                            <td>/api/sessions/&lt;chat_id&gt;/messages, /delete</td>
+                            <td>Ambil/hapus sesi dengan ownership check.</td>
+                            <td>User</td>
+                        </tr>
+                        <tr>
+                            <td>POST</td>
+                            <td>/api/messages/&lt;message_id&gt;/vote</td>
+                            <td>Feedback vote jawaban.</td>
+                            <td>User</td>
+                        </tr>
+                        <tr>
+                            <td>POST</td>
+                            <td>/api/admin/login, /api/admin/logout</td>
+                            <td>Autentikasi admin berbasis session.</td>
+                            <td>Public/Admin</td>
+                        </tr>
+                        <tr>
+                            <td>GET / POST</td>
+                            <td>/api/config</td>
+                            <td>Baca konfigurasi (GET), ubah konfigurasi (POST admin).</td>
+                            <td>GET Public, POST Admin</td>
+                        </tr>
+                        <tr>
+                            <td>POST</td>
+                            <td>/api/cache/rebuild, /api/server/restart</td>
+                            <td>Operasi maintenance server.</td>
+                            <td>Admin</td>
+                        </tr>
+                        <tr>
+                            <td>GET / POST / DELETE</td>
+                            <td>/api/documents*</td>
+                            <td>List/upload/delete dokumen + status ingest.</td>
+                            <td>Admin</td>
+                        </tr>
+                    </tbody>
+                </table>
+
+                <h3 id="tech-security">Catatan Akses & Security</h3>
+                <ul class="docs-list">
+                    <li>Operasi admin memerlukan login admin.</li>
+                    <li>Ownership check aktif untuk operasi sesi user.</li>
+                    <li>Simpan kredensial admin/API key hanya lewat environment.</li>
+                </ul>
+                <p class="docs-note">
+                    Disarankan rutin review endpoint admin dan rotate key secara berkala.
+                </p>
+            </section>
+        </main>
+    </div>
+</body>
+</html>

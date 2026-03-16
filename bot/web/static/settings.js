@@ -229,7 +229,7 @@ function resetAllSettings() {
 
 async function rebuildCache() {
     const btn = document.getElementById('btn-rebuild');
-    btn.textContent = '⏳ Membangun ulang...';
+    btn.textContent = 'Membangun ulang...';
     btn.disabled = true;
 
     try {
@@ -246,7 +246,7 @@ async function rebuildCache() {
         console.error('Rebuild cache error:', e);
         showToast('Gagal menghubungi server', 'error');
     } finally {
-        btn.textContent = '🔄 Rebuild Cache';
+        btn.textContent = 'Rebuild Cache';
         btn.disabled = false;
     }
 }

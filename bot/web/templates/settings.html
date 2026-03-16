@@ -197,7 +197,7 @@
                             <span class="helper-text">Hapus embedding cache dan bangun ulang index dokumen dari awal.</span>
                         </div>
                         <button class="btn-warning" id="btn-rebuild" onclick="rebuildCache()">
-                            🔄 Rebuild Cache
+                            Rebuild Cache
                         </button>
                     </div>
 
@@ -211,28 +211,6 @@
                         </button>
                     </div>
 
-                    <!-- Update Ground Truth -->
-                    <div class="server-action-divider"></div>
-                    <div class="form-group">
-                        <label>Update Ground Truth Evaluasi</label>
-                        <p class="helper-text">Perbarui label ground truth untuk entri log di <code>eval_logs.json</code>.</p>
-                    </div>
-
-                    <div class="form-group">
-                        <label for="gt-query">Query / Pertanyaan</label>
-                        <input type="text" id="gt-query" class="text-input"
-                            placeholder="Ketik query yang ingin diupdate ground truth-nya...">
-                    </div>
-
-                    <div class="form-group">
-                        <label for="gt-ids">Doc IDs Ground Truth <span class="helper-text">(pisahkan dengan koma)</span></label>
-                        <textarea id="gt-ids" class="text-input" rows="3"
-                            placeholder="doc_id_1, doc_id_2, doc_id_3 ..."></textarea>
-                    </div>
-
-                    <button class="btn-secondary" id="btn-update-gt" onclick="updateGroundTruth()">
-                        📝 Update Ground Truth
-                    </button>
                 </section>
 
                 <!-- Buttons -->

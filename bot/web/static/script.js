@@ -158,8 +158,11 @@ async function loadChat(chatId) {
     localStorage.setItem('fti_current_chat', chatId);
 
     try {
-        const res = await fetch(`/api/sessions/${chatId}/messages`);
+        const res = await fetch(`/api/sessions/${chatId}/messages?browser_id=${encodeURIComponent(getBrowserId())}`);
         const data = await res.json();
+        if (!res.ok) {
+            throw new Error(data.error || 'Gagal memuat chat');
+        }
         clearChatUI();
 
         if (data.messages && data.messages.length > 0) {
@@ -190,7 +193,15 @@ async function deleteChat(chatId) {
     if (!confirm('Hapus chat ini?')) return;
 
     try {
-        await fetch(`/api/sessions/${chatId}/delete`, { method: 'POST' });
+        const res = await fetch(`/api/sessions/${chatId}/delete`, {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({ browser_id: getBrowserId() })
+        });
+        if (!res.ok) {
+            const data = await res.json().catch(() => ({}));
+            throw new Error(data.error || 'Gagal menghapus chat');
+        }
         if (currentChatId === chatId) {
             currentChatId = null;
             localStorage.removeItem('fti_current_chat');
@@ -291,6 +302,17 @@ async function sendMessage(e) {
             headers: { 'Content-Type': 'application/json' },
             body: JSON.stringify({ message, chat_id: currentChatId || '', browser_id: getBrowserId() })
         });
+        const contentType = response.headers.get('content-type') || '';
+        if (!response.ok || !contentType.includes('text/event-stream')) {
+            let errMsg = 'Maaf, tidak dapat memproses permintaan.';
+            try {
+                const err = await response.json();
+                if (err && err.error) errMsg = err.error;
+            } catch (_) {
+                // ignore non-json response body
+            }
+            throw new Error(errMsg);
+        }
 
         const reader = response.body.getReader();
         const decoder = new TextDecoder('utf-8', { stream: true });
@@ -486,7 +508,7 @@ async function voteMessage(messageId, voteValue, buttonEl) {
         const res = await fetch(`/api/messages/${messageId}/vote`, {
             method: 'POST',
             headers: { 'Content-Type': 'application/json' },
-            body: JSON.stringify({ vote: voteValue })
+            body: JSON.stringify({ vote: voteValue, browser_id: getBrowserId() })
         });
 
         if (res.ok) {
@@ -506,6 +528,9 @@ async function voteMessage(messageId, voteValue, buttonEl) {
                     showToast('Feedback Anda membantu kami memperbaiki jawaban.');
                 }
             }
+        } else {
+            const data = await res.json().catch(() => ({}));
+            showToast(data.error || 'Gagal mengirim feedback', 'error');
         }
     } catch (e) {
         console.error('Vote failed:', e);
