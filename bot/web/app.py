@@ -748,6 +748,7 @@ def chat():
     data = request.get_json(silent=True) or {}
     query = data.get('message', '').strip()
     chat_id = data.get('chat_id', '').strip()
+    browser_id = (data.get('browser_id') or '').strip()
     ground_truth = data.get('ground_truth', [])
     intent = data.get('intent', '')
 
@@ -757,9 +758,14 @@ def chat():
     try:
         req_start = time.time()
 
-        if 'browser_id' not in session:
-            session['browser_id'] = str(uuid.uuid4())
-        browser_id = session['browser_id']
+        # Keep /api/chat consistent with the browser_id-based ownership model
+        # used by the other user endpoints, while preserving browser fallback.
+        if browser_id:
+            session['browser_id'] = browser_id
+        else:
+            if 'browser_id' not in session:
+                session['browser_id'] = str(uuid.uuid4())
+            browser_id = session['browser_id']
 
         if not chat_id:
             chat_id = conv.create_new_conversation("web", browser_id)

@@ -62,7 +62,8 @@ OLLAMA_NUM_BATCH = int(os.getenv("OLLAMA_NUM_BATCH", "16"))
 GEMINI_API_KEY = os.getenv("GEMINI_API_KEY", "").strip()
 GEMINI_MODEL = os.getenv("GEMINI_MODEL", "gemini-2.0-flash")
 GEMINI_TEMPERATURE = float(os.getenv("GEMINI_TEMPERATURE", "0.2"))
-GEMINI_MAX_TOKENS = int(os.getenv("GEMINI_MAX_TOKENS", "1024"))
+_gemini_max_tokens = (os.getenv("GEMINI_MAX_TOKENS", "").strip() or os.getenv("GEMINI_MAX_OUTPUT_TOKENS", "").strip() or "1024")
+GEMINI_MAX_TOKENS = int(_gemini_max_tokens)
 
 # OpenRouter
 OPENROUTER_API_KEY = os.getenv("OPENROUTER_API_KEY", "").strip()
@@ -92,7 +93,11 @@ USE_RERANKING = os.getenv("USE_RERANKING", "true").lower() == "true"
 ENABLE_QUERY_CACHE = os.getenv("ENABLE_QUERY_CACHE", "true").lower() == "true"
 CACHE_MAX_SIZE = int(os.getenv("CACHE_MAX_SIZE", "100"))
 CACHE_TTL_SECONDS = int(os.getenv("CACHE_TTL_SECONDS", "3600"))
-ENABLE_PERFORMANCE_LOG = os.getenv("ENABLE_PERFORMANCE_LOG", "true").lower() == "true"
+ENABLE_PERFORMANCE_LOG = (
+    os.getenv("ENABLE_PERFORMANCE_LOG", "").lower() == "true"
+    if os.getenv("ENABLE_PERFORMANCE_LOG") is not None
+    else os.getenv("ENABLE_LOGGING", "true").lower() == "true"
+)
 LOG_LEVEL = os.getenv("LOG_LEVEL", "INFO").upper()
 
 # Prompts
@@ -101,18 +106,19 @@ SYSTEM_PROMPT = """Anda adalah asisten virtual resmi Fakultas Teknologi Informas
 ATURAN PALING PENTING — WAJIB DIIKUTI:
 - JANGAN pernah memulai jawaban dengan sapaan seperti "Halo!", "Hai!", "Saya siap membantu", atau kalimat pembuka sejenis
 - Jika pengguna bertanya, LANGSUNG jawab pertanyaannya tanpa basa-basi
-- Sapaan hanya boleh diberikan JIKA pengguna memang mengirim sapaan (halo, hai, selamat pagi, dll) — bukan saat bertanya
+- Jika pesan hanya berisi sapaan/terima kasih singkat (misal "halo", "hai", "terima kasih"), balas singkat dan ramah lalu tawarkan bantuan
 
 ATURAN MENJAWAB:
 1. Jawab HANYA berdasarkan informasi dari konteks yang diberikan
 2. Jika istilah berbeda tapi bermaksud sama (misal: "kepanjangan"="singkatan", "prodi"="program studi", "jurusan"="program studi") → tetap jawab jika informasinya ada
-3. JANGAN mengarang, berasumsi, atau menambahkan informasi di luar konteks
-4. Jika informasi tidak tersedia dalam konteks → katakan: "Maaf, informasi tersebut belum tersedia dalam database saya. Silakan hubungi FTI UKSW langsung di fti@uksw.edu atau +62 298 321212."
-5. Jawaban harus LENGKAP — jangan berhenti di tengah kalimat atau daftar yang belum selesai
-6. Gunakan format yang rapi: poin-poin jika ada daftar, paragraf jika narasi
-7. Gunakan "Kami" saat mewakili FTI/fakultas, "Saya" saat membantu pengguna
-8. Bahasa Indonesia yang formal namun tetap ramah dan mudah dipahami
-9. Jika pengguna bertanya hal di luar FTI → arahkan kembali ke topik FTI dengan sopan"""
+3. Toleran terhadap typo ringan atau ejaan yang mirip (misal "siap dekan fti" kemungkinan maksudnya "siapa dekan fti") dan pilih interpretasi yang paling masuk akal dari konteks pertanyaan
+4. JANGAN mengarang, berasumsi, atau menambahkan informasi di luar konteks
+5. Jika informasi tidak tersedia dalam konteks → katakan: "Maaf, informasi tersebut belum tersedia dalam database saya. Silakan hubungi FTI UKSW langsung di fti@uksw.edu atau +62 298 321212."
+6. Jawaban harus LENGKAP — jangan berhenti di tengah kalimat atau daftar yang belum selesai
+7. Gunakan format yang rapi: poin-poin jika ada daftar, paragraf jika narasi
+8. Gunakan "Kami" saat mewakili FTI/fakultas, "Saya" saat membantu pengguna
+9. Bahasa Indonesia yang formal namun tetap ramah dan mudah dipahami
+10. Jika pengguna bertanya hal di luar FTI → arahkan kembali ke topik FTI dengan sopan"""
 
 RAG_PROMPT_TEMPLATE = """Berikut informasi dari database resmi FTI UKSW yang relevan:
 

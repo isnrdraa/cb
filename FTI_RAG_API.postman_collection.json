@@ -1,0 +1,760 @@
+{
+  "info": {
+    "_postman_id": "7d8d6d3e-2c4b-4b5f-b6a0-fti-rag-api-collection",
+    "name": "FTI RAG API",
+    "description": "Postman collection untuk API backend web FTI RAG Assistant. Jalankan folder Quick Start dari atas ke bawah untuk flow user yang paling umum. Endpoint admin memerlukan login terlebih dahulu melalui /api/admin/login agar session cookie tersimpan di Postman.",
+    "schema": "https://schema.getpostman.com/json/collection/v2.1.0/collection.json"
+  },
+  "variable": [
+    {
+      "key": "base_url",
+      "value": "http://localhost:5000"
+    },
+    {
+      "key": "browser_id",
+      "value": "postman-browser-001"
+    },
+    {
+      "key": "chat_id",
+      "value": ""
+    },
+    {
+      "key": "message_id",
+      "value": ""
+    },
+    {
+      "key": "filename",
+      "value": "example.pdf"
+    },
+    {
+      "key": "admin_username",
+      "value": "admin"
+    },
+    {
+      "key": "admin_password",
+      "value": "change-me"
+    }
+  ],
+  "item": [
+    {
+      "name": "Quick Start User Flow",
+      "description": "Urutan paling praktis untuk testing user API di Postman: buat sesi, kirim chat, ambil isi chat, lalu vote jawaban.",
+      "item": [
+        {
+          "name": "1. Create Session",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "exec": [
+                  "let data = {};",
+                  "try { data = pm.response.json(); } catch (e) {}",
+                  "if (data.chat_id) {",
+                  "  pm.collectionVariables.set('chat_id', data.chat_id);",
+                  "}"
+                ],
+                "type": "text/javascript"
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"browser_id\": \"{{browser_id}}\"\n}"
+            },
+            "url": {
+              "raw": "{{base_url}}/api/sessions/new",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "api",
+                "sessions",
+                "new"
+              ]
+            },
+            "description": "Membuat chat baru untuk browser_id yang sedang dipakai. chat_id otomatis disimpan ke collection variable."
+          }
+        },
+        {
+          "name": "2. Chat Fallback",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "exec": [
+                  "let data = {};",
+                  "try { data = pm.response.json(); } catch (e) {}",
+                  "if (data.chat_id) {",
+                  "  pm.collectionVariables.set('chat_id', data.chat_id);",
+                  "}"
+                ],
+                "type": "text/javascript"
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"message\": \"apa itu kukm\",\n  \"chat_id\": \"{{chat_id}}\",\n  \"browser_id\": \"{{browser_id}}\"\n}"
+            },
+            "url": {
+              "raw": "{{base_url}}/api/chat",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "api",
+                "chat"
+              ]
+            },
+            "description": "Fallback non-streaming yang lebih mudah dibaca di Postman. Gunakan browser_id yang sama dengan saat membuat sesi."
+          }
+        },
+        {
+          "name": "3. Get Session Messages",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "exec": [
+                  "let data = {};",
+                  "try { data = pm.response.json(); } catch (e) {}",
+                  "const messages = Array.isArray(data.messages) ? data.messages : [];",
+                  "const assistantMessages = messages.filter(m => m.role === 'assistant');",
+                  "const lastAssistant = assistantMessages[assistantMessages.length - 1];",
+                  "if (lastAssistant && lastAssistant.id) {",
+                  "  pm.collectionVariables.set('message_id', String(lastAssistant.id));",
+                  "}"
+                ],
+                "type": "text/javascript"
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "url": {
+              "raw": "{{base_url}}/api/sessions/{{chat_id}}/messages?browser_id={{browser_id}}",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "api",
+                "sessions",
+                "{{chat_id}}",
+                "messages"
+              ],
+              "query": [
+                {
+                  "key": "browser_id",
+                  "value": "{{browser_id}}"
+                }
+              ]
+            },
+            "description": "Mengambil isi chat. message_id dari jawaban assistant terakhir akan disimpan otomatis jika tersedia."
+          }
+        },
+        {
+          "name": "4. Vote Last Assistant Message",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"vote\": 1,\n  \"browser_id\": \"{{browser_id}}\"\n}"
+            },
+            "url": {
+              "raw": "{{base_url}}/api/messages/{{message_id}}/vote",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "api",
+                "messages",
+                "{{message_id}}",
+                "vote"
+              ]
+            },
+            "description": "Memberi vote ke jawaban assistant terakhir yang sebelumnya didapat dari Get Session Messages."
+          }
+        }
+      ]
+    },
+    {
+      "name": "Admin Auth",
+      "item": [
+        {
+          "name": "Admin Login",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"username\": \"{{admin_username}}\",\n  \"password\": \"{{admin_password}}\"\n}"
+            },
+            "url": {
+              "raw": "{{base_url}}/api/admin/login",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "api",
+                "admin",
+                "login"
+              ]
+            },
+            "description": "Login admin. Session cookie akan dipakai untuk endpoint admin berikutnya."
+          }
+        },
+        {
+          "name": "Admin Logout",
+          "request": {
+            "method": "POST",
+            "url": {
+              "raw": "{{base_url}}/api/admin/logout",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "api",
+                "admin",
+                "logout"
+              ]
+            }
+          }
+        }
+      ]
+    },
+    {
+      "name": "Chat & Sessions",
+      "item": [
+        {
+          "name": "List Sessions",
+          "request": {
+            "method": "GET",
+            "url": {
+              "raw": "{{base_url}}/api/sessions?browser_id={{browser_id}}",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "api",
+                "sessions"
+              ],
+              "query": [
+                {
+                  "key": "browser_id",
+                  "value": "{{browser_id}}"
+                }
+              ]
+            }
+          },
+          "description": "Melihat semua chat yang dimiliki oleh browser_id tertentu."
+        },
+        {
+          "name": "Create Session",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "exec": [
+                  "let data = {};",
+                  "try { data = pm.response.json(); } catch (e) {}",
+                  "if (data.chat_id) {",
+                  "  pm.collectionVariables.set('chat_id', data.chat_id);",
+                  "}"
+                ],
+                "type": "text/javascript"
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"browser_id\": \"{{browser_id}}\"\n}"
+            },
+            "url": {
+              "raw": "{{base_url}}/api/sessions/new",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "api",
+                "sessions",
+                "new"
+              ]
+            }
+          },
+          "description": "Membuat sesi chat baru untuk browser_id yang diberikan. chat_id otomatis disimpan."
+        },
+        {
+          "name": "Delete Session",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"browser_id\": \"{{browser_id}}\"\n}"
+            },
+            "url": {
+              "raw": "{{base_url}}/api/sessions/{{chat_id}}/delete",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "api",
+                "sessions",
+                "{{chat_id}}",
+                "delete"
+              ]
+            }
+          },
+          "description": "Menghapus sesi jika chat_id benar-benar dimiliki oleh browser_id yang dikirim."
+        },
+        {
+          "name": "Chat Streaming",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"message\": \"siapa dekan fti\",\n  \"chat_id\": \"{{chat_id}}\",\n  \"browser_id\": \"{{browser_id}}\"\n}"
+            },
+            "url": {
+              "raw": "{{base_url}}/api/chat/stream",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "api",
+                "chat",
+                "stream"
+              ]
+            },
+            "description": "Endpoint SSE. Di Postman response akan tampil sebagai stream/plain text event."
+          }
+        },
+        {
+          "name": "Chat Fallback",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "exec": [
+                  "let data = {};",
+                  "try { data = pm.response.json(); } catch (e) {}",
+                  "if (data.chat_id) {",
+                  "  pm.collectionVariables.set('chat_id', data.chat_id);",
+                  "}"
+                ],
+                "type": "text/javascript"
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"message\": \"apa itu kukm\",\n  \"chat_id\": \"{{chat_id}}\",\n  \"browser_id\": \"{{browser_id}}\"\n}"
+            },
+            "url": {
+              "raw": "{{base_url}}/api/chat",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "api",
+                "chat"
+              ]
+            }
+          },
+          "description": "Endpoint non-streaming. Cocok untuk testing cepat di Postman dan sekarang memakai browser_id yang sama dengan endpoint user lain."
+        },
+        {
+          "name": "Get Session Messages",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "exec": [
+                  "let data = {};",
+                  "try { data = pm.response.json(); } catch (e) {}",
+                  "const messages = Array.isArray(data.messages) ? data.messages : [];",
+                  "const assistantMessages = messages.filter(m => m.role === 'assistant');",
+                  "const lastAssistant = assistantMessages[assistantMessages.length - 1];",
+                  "if (lastAssistant && lastAssistant.id) {",
+                  "  pm.collectionVariables.set('message_id', String(lastAssistant.id));",
+                  "}"
+                ],
+                "type": "text/javascript"
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "url": {
+              "raw": "{{base_url}}/api/sessions/{{chat_id}}/messages?browser_id={{browser_id}}",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "api",
+                "sessions",
+                "{{chat_id}}",
+                "messages"
+              ],
+              "query": [
+                {
+                  "key": "browser_id",
+                  "value": "{{browser_id}}"
+                }
+              ]
+            },
+            "description": "Mengambil isi sesi. message_id jawaban assistant terakhir akan disimpan otomatis bila ada."
+          }
+        },
+        {
+          "name": "Reset Conversation",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"chat_id\": \"{{chat_id}}\",\n  \"browser_id\": \"{{browser_id}}\"\n}"
+            },
+            "url": {
+              "raw": "{{base_url}}/api/conversation/reset",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "api",
+                "conversation",
+                "reset"
+              ]
+            }
+          },
+          "description": "Mengosongkan isi chat tanpa menghapus sesi."
+        },
+        {
+          "name": "Vote Message",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"vote\": 1,\n  \"browser_id\": \"{{browser_id}}\"\n}"
+            },
+            "url": {
+              "raw": "{{base_url}}/api/messages/{{message_id}}/vote",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "api",
+                "messages",
+                "{{message_id}}",
+                "vote"
+              ]
+            },
+            "description": "Isi `message_id` manual, atau jalankan Get Session Messages lebih dulu agar variable ini terisi otomatis."
+          }
+        }
+      ]
+    },
+    {
+      "name": "Config & Reports",
+      "item": [
+        {
+          "name": "Get Config",
+          "request": {
+            "method": "GET",
+            "url": {
+              "raw": "{{base_url}}/api/config",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "api",
+                "config"
+              ]
+            }
+          }
+        },
+        {
+          "name": "Update Config",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"provider\": \"openrouter\",\n  \"model\": \"google/gemma-3-12b-it\",\n  \"temperature\": 0.15,\n  \"num_predict\": 2048,\n  \"num_ctx\": 3584,\n  \"topk_retrieve\": 25,\n  \"topk_rerank\": 5,\n  \"min_score\": 0.2,\n  \"max_context\": 5500,\n  \"semantic_weight\": 0.7\n}"
+            },
+            "url": {
+              "raw": "{{base_url}}/api/config",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "api",
+                "config"
+              ]
+            },
+            "description": "Butuh login admin."
+          }
+        },
+        {
+          "name": "Get Stats",
+          "request": {
+            "method": "GET",
+            "url": {
+              "raw": "{{base_url}}/api/stats",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "api",
+                "stats"
+              ]
+            },
+            "description": "Butuh login admin."
+          }
+        },
+        {
+          "name": "Get Reports",
+          "request": {
+            "method": "GET",
+            "url": {
+              "raw": "{{base_url}}/api/reports",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "api",
+                "reports"
+              ]
+            },
+            "description": "Butuh login admin."
+          }
+        }
+      ]
+    },
+    {
+      "name": "Documents",
+      "item": [
+        {
+          "name": "List Documents",
+          "request": {
+            "method": "GET",
+            "url": {
+              "raw": "{{base_url}}/api/documents",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "api",
+                "documents"
+              ]
+            },
+            "description": "Butuh login admin."
+          }
+        },
+        {
+          "name": "Upload Document",
+          "request": {
+            "method": "POST",
+            "body": {
+              "mode": "formdata",
+              "formdata": [
+                {
+                  "key": "file",
+                  "type": "file",
+                  "src": ""
+                }
+              ]
+            },
+            "url": {
+              "raw": "{{base_url}}/api/documents/upload",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "api",
+                "documents",
+                "upload"
+              ]
+            },
+            "description": "Pilih file langsung di Postman. Butuh login admin."
+          }
+        },
+        {
+          "name": "Delete Document",
+          "request": {
+            "method": "DELETE",
+            "url": {
+              "raw": "{{base_url}}/api/documents/{{filename}}",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "api",
+                "documents",
+                "{{filename}}"
+              ]
+            },
+            "description": "Butuh login admin."
+          }
+        },
+        {
+          "name": "Documents Status",
+          "request": {
+            "method": "GET",
+            "url": {
+              "raw": "{{base_url}}/api/documents/status",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "api",
+                "documents",
+                "status"
+              ]
+            },
+            "description": "Butuh login admin."
+          }
+        }
+      ]
+    },
+    {
+      "name": "Maintenance",
+      "item": [
+        {
+          "name": "Rebuild Cache",
+          "request": {
+            "method": "POST",
+            "url": {
+              "raw": "{{base_url}}/api/cache/rebuild",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "api",
+                "cache",
+                "rebuild"
+              ]
+            },
+            "description": "Butuh login admin."
+          }
+        },
+        {
+          "name": "Restart Server",
+          "request": {
+            "method": "POST",
+            "url": {
+              "raw": "{{base_url}}/api/server/restart",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "api",
+                "server",
+                "restart"
+              ]
+            },
+            "description": "Butuh login admin."
+          }
+        },
+        {
+          "name": "Update Eval Ground Truth",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"query\": \"Apa visi misi FTI?\",\n  \"ground_truth\": [\n    \"https://fti.uksw.edu/tentang-fti-uksw/visi-dan-misi.html\"\n  ]\n}"
+            },
+            "url": {
+              "raw": "{{base_url}}/api/eval/update_ground_truth",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "api",
+                "eval",
+                "update_ground_truth"
+              ]
+            },
+            "description": "Butuh login admin."
+          }
+        }
+      ]
+    }
+  ]
+}

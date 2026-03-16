@@ -563,6 +563,26 @@ def hybrid_retrieve(query: str, top_k: Optional[int] = None) -> List[Dict]:
 
     # Semantic search (gunakan snapshot)
     sem_results = _semantic_search_with_snapshot(query, cfg.TOPK_RETRIEVE, corpus_snapshot, index_snapshot)
+    if not sem_results:
+        return []
+
+    if not cfg.USE_RERANKING:
+        semantic_only = []
+        for idx, sem_score in sem_results.items():
+            if idx >= len(corpus_snapshot):
+                continue
+            sem_norm = (sem_score + 1.0) / 2.0 if sem_score > 0 else 0.0
+            final = sem_norm
+            if is_role:
+                final += role_relevance_boost(query, corpus_snapshot[idx])
+            if final < cfg.MIN_SCORE_THRESHOLD:
+                continue
+            doc = corpus_snapshot[idx].copy()
+            doc["_score"] = final
+            semantic_only.append(doc)
+
+        semantic_only.sort(key=lambda x: x["_score"], reverse=True)
+        return semantic_only[:top_k_val]
 
     # Lexical search
     keywords = extract_keywords(query)

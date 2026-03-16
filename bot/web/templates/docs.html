@@ -227,6 +227,7 @@
                 <ul class="docs-submenu">
                     <li><a href="#user-start">Langkah Cepat Mulai</a></li>
                     <li><a href="#user-tips">Tips Bertanya</a></li>
+                    <li><a href="#user-identifiers">Apa Itu Browser ID, Chat ID, Message ID</a></li>
                     <li><a href="#user-errors">Masalah Umum & Solusi</a></li>
                 </ul>
             </div>
@@ -238,8 +239,10 @@
                 </ul>
                 <ul class="docs-submenu">
                     <li><a href="#tech-flow">Alur Kerja End-to-End</a></li>
+                    <li><a href="#tech-identifiers">Alur Identitas & Ownership Check</a></li>
                     <li><a href="#tech-stack">Tech Stack</a></li>
                     <li><a href="#tech-api">API Reference</a></li>
+                    <li><a href="#tech-postman">Urutan Test di Postman</a></li>
                     <li><a href="#tech-security">Catatan Akses & Security</a></li>
                 </ul>
             </div>
@@ -269,6 +272,25 @@
                     <li>Typo ringan tetap bisa dipahami, tapi ejaan jelas tetap lebih baik.</li>
                 </ul>
 
+                <h3 id="user-identifiers">Apa Itu Browser ID, Chat ID, dan Message ID</h3>
+                <div class="docs-grid">
+                    <div class="docs-panel">
+                        <strong>Browser ID</strong>
+                        <p>Ini adalah penanda untuk browser yang sedang dipakai. Sistem memakainya agar tahu sesi chat ini milik browser yang mana.</p>
+                    </div>
+                    <div class="docs-panel">
+                        <strong>Chat ID</strong>
+                        <p>Ini adalah penanda untuk satu percakapan. Satu user bisa punya beberapa chat, dan masing-masing punya chat ID sendiri.</p>
+                    </div>
+                    <div class="docs-panel">
+                        <strong>Message ID</strong>
+                        <p>Ini adalah penanda untuk satu pesan tertentu di dalam chat, misalnya saat memberi vote ke jawaban AI.</p>
+                    </div>
+                </div>
+                <p class="docs-note">
+                    Untuk user biasa, semua ini dikelola otomatis oleh web. Untuk testing API, ketiga ID ini penting karena backend perlu tahu siapa pemilik chat dan pesan yang sedang dibuka.
+                </p>
+
                 <h3 id="user-errors">Masalah Umum & Solusi</h3>
                 <div class="docs-grid">
                     <div class="docs-panel">
@@ -295,11 +317,20 @@
                 <h3 id="tech-flow">Alur End-to-End</h3>
                 <ol class="docs-list">
                     <li>Frontend mengirim pertanyaan ke <span class="docs-code">/api/chat/stream</span>.</li>
-                    <li>Backend memvalidasi payload, session, ownership, dan rate-limit.</li>
+                    <li>Backend memvalidasi payload, browser ID, ownership, dan rate-limit.</li>
                     <li>Engine menjalankan retrieval hybrid (semantic + lexical + boosting tertentu).</li>
                     <li>Context terpilih dimasukkan ke prompt.</li>
                     <li>LLM menghasilkan jawaban (streaming).</li>
                     <li>Jawaban dan pesan user disimpan ke database percakapan.</li>
+                </ol>
+
+                <h3 id="tech-identifiers">Alur Identitas & Ownership Check</h3>
+                <ol class="docs-list">
+                    <li>Frontend membuat atau membaca <span class="docs-code">browser_id</span> dari localStorage.</li>
+                    <li>Saat membuat sesi baru, backend menyimpan chat dengan pasangan <span class="docs-code">platform=web</span> dan <span class="docs-code">user_id=browser_id</span>.</li>
+                    <li>Setiap request yang menyebut <span class="docs-code">chat_id</span> akan dicek dulu: apakah chat itu memang milik <span class="docs-code">browser_id</span> yang meminta.</li>
+                    <li>Jika cocok, request diproses. Jika tidak cocok, backend mengembalikan <span class="docs-code">403 Unauthorized</span>.</li>
+                    <li>Vote pesan memakai <span class="docs-code">message_id</span>, dan kepemilikannya juga dicek lewat browser ID.</li>
                 </ol>
 
                 <div class="docs-grid">
@@ -350,31 +381,31 @@
                         <tr>
                             <td>POST</td>
                             <td>/api/chat/stream</td>
-                            <td>Endpoint chat utama berbasis streaming (SSE).</td>
+                            <td>Endpoint chat utama berbasis streaming (SSE). Butuh <span class="docs-code">message</span>, <span class="docs-code">browser_id</span>, dan opsional <span class="docs-code">chat_id</span>.</td>
                             <td>User</td>
                         </tr>
                         <tr>
                             <td>POST</td>
                             <td>/api/chat</td>
-                            <td>Fallback non-streaming.</td>
+                            <td>Fallback non-streaming. Sekarang juga menerima <span class="docs-code">browser_id</span> agar konsisten dengan ownership check.</td>
                             <td>User</td>
                         </tr>
                         <tr>
                             <td>GET / POST</td>
                             <td>/api/sessions, /api/sessions/new</td>
-                            <td>List sesi dan buat sesi chat baru.</td>
+                            <td>List sesi dan buat sesi chat baru. <span class="docs-code">/api/sessions/new</span> menerima <span class="docs-code">browser_id</span>.</td>
                             <td>User</td>
                         </tr>
                         <tr>
                             <td>GET / POST</td>
                             <td>/api/sessions/&lt;chat_id&gt;/messages, /delete</td>
-                            <td>Ambil/hapus sesi dengan ownership check.</td>
+                            <td>Ambil/hapus sesi dengan ownership check. Wajib kirim <span class="docs-code">browser_id</span>.</td>
                             <td>User</td>
                         </tr>
                         <tr>
                             <td>POST</td>
                             <td>/api/messages/&lt;message_id&gt;/vote</td>
-                            <td>Feedback vote jawaban.</td>
+                            <td>Feedback vote jawaban. Wajib kirim <span class="docs-code">browser_id</span> agar kepemilikan pesan bisa diverifikasi.</td>
                             <td>User</td>
                         </tr>
                         <tr>
@@ -403,6 +434,18 @@
                         </tr>
                     </tbody>
                 </table>
+
+                <h3 id="tech-postman">Urutan Test di Postman</h3>
+                <ol class="docs-list">
+                    <li>Set <span class="docs-code">base_url</span> dan <span class="docs-code">browser_id</span> di collection variable.</li>
+                    <li>Jalankan <span class="docs-code">Create Session</span> untuk mendapatkan <span class="docs-code">chat_id</span> otomatis.</li>
+                    <li>Jalankan <span class="docs-code">Chat Fallback</span> atau <span class="docs-code">Chat Streaming</span> dengan <span class="docs-code">chat_id</span> yang baru.</li>
+                    <li>Jalankan <span class="docs-code">Get Session Messages</span> untuk melihat isi chat dan mendapatkan <span class="docs-code">message_id</span>.</li>
+                    <li>Gunakan <span class="docs-code">Vote Message</span> jika ingin memberi feedback ke jawaban assistant.</li>
+                </ol>
+                <p class="docs-note">
+                    Jika urutannya tidak diikuti, request bisa gagal karena <span class="docs-code">chat_id</span> belum dibuat atau tidak cocok dengan <span class="docs-code">browser_id</span>.
+                </p>
 
                 <h3 id="tech-security">Catatan Akses & Security</h3>
                 <ul class="docs-list">

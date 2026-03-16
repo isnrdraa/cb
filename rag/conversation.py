@@ -151,12 +151,12 @@ def get_history(conversation_id: str, max_turns: int = None) -> List[Dict]:
             # Get last N*2 messages (each turn = 1 user + 1 assistant)
             cursor.execute("""
                 SELECT role, content FROM (
-                    SELECT role, content, created_at
+                    SELECT id, role, content, created_at
                     FROM conversation_messages
                     WHERE conversation_id = %s
-                    ORDER BY created_at DESC
+                    ORDER BY created_at DESC, id DESC
                     LIMIT %s
-                ) sub ORDER BY created_at ASC
+                ) sub ORDER BY created_at ASC, id ASC
             """, (conversation_id, max_turns * 2))
             
             return list(cursor.fetchall())
@@ -281,7 +281,7 @@ def get_full_history(conversation_id: str) -> List[Dict]:
                 SELECT id, role, content, vote, created_at
                 FROM conversation_messages
                 WHERE conversation_id = %s
-                ORDER BY created_at ASC
+                ORDER BY created_at ASC, id ASC
             """, (conversation_id,))
             rows = cursor.fetchall()
             result = []
@@ -329,3 +329,59 @@ def format_history_for_openrouter(history: List[Dict]) -> List[Dict]:
             "content": msg['content']
         })
     return messages
+
+
+def is_conversation_owned_by_user(conversation_id: str, platform: str, user_id: str) -> bool:
+    """Check whether conversation belongs to the given platform/user."""
+    conn = get_connection()
+    try:
+        with conn.cursor() as cursor:
+            cursor.execute("""
+                SELECT 1
+                FROM conversations
+                WHERE id = %s AND platform = %s AND user_id = %s
+                LIMIT 1
+            """, (conversation_id, platform, user_id))
+            return cursor.fetchone() is not None
+    finally:
+        conn.close()
+
+
+def get_full_history_owned(conversation_id: str, platform: str, user_id: str) -> Optional[List[Dict]]:
+    """Get full history only if conversation is owned by user."""
+    if not is_conversation_owned_by_user(conversation_id, platform, user_id):
+        return None
+    return get_full_history(conversation_id)
+
+
+def delete_conversation_owned(conversation_id: str, platform: str, user_id: str) -> bool:
+    """Delete conversation and messages if owned by user."""
+    conn = get_connection()
+    try:
+        with conn.cursor() as cursor:
+            cursor.execute("""
+                DELETE FROM conversations
+                WHERE id = %s AND platform = %s AND user_id = %s
+            """, (conversation_id, platform, user_id))
+            deleted = cursor.rowcount > 0
+        conn.commit()
+        return deleted
+    finally:
+        conn.close()
+
+
+def is_message_owned_by_user(message_id: int, platform: str, user_id: str) -> bool:
+    """Check whether message belongs to a conversation owned by user."""
+    conn = get_connection()
+    try:
+        with conn.cursor() as cursor:
+            cursor.execute("""
+                SELECT 1
+                FROM conversation_messages m
+                JOIN conversations c ON c.id = m.conversation_id
+                WHERE m.id = %s AND c.platform = %s AND c.user_id = %s
+                LIMIT 1
+            """, (message_id, platform, user_id))
+            return cursor.fetchone() is not None
+    finally:
+        conn.close()
