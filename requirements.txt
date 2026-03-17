@@ -1,18 +1,36 @@
-# Untuk Bot RAG (Runtime)
-python-telegram-bot
-faiss-cpu
-sentence-transformers
-numpy
-pymysql
+# Runtime chatbot
+flask
+flask-cors
 python-dotenv
 requests
-PyPDF
-# Untuk Scraping & Preprocessing
-beautifulsoup4
-google-generativeai
-requests
+python-telegram-bot
+pymysql
+psutil
+
+# RAG engine
+faiss-cpu
+numpy
 sentence-transformers
+google-generativeai
+
+# RAGAS evaluation
+datasets
+langchain-openai
+ragas
+
+# Preprocessing and document ingestion
+beautifulsoup4
 lxml
+pypdf
 python-docx
 python-pptx
 openpyxl
+
+# Scraping and automation utilities
+instagrapi
+selenium
+undetected-chromedriver
+
+# Developer and maintenance tools
+huggingface-hub
+matplotlib
