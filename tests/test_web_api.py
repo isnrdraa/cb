@@ -13,7 +13,7 @@ class WebApiTestCase(unittest.TestCase):
     def test_admin_login_success(self):
         response = self.client.post(
             "/api/admin/login",
-            json={"username": "admin", "password": "change-me"},
+            json={"username": web_app_module.ADMIN_USERNAME, "password": web_app_module.ADMIN_PASSWORD},
         )
         self.assertEqual(response.status_code, 200)
         self.assertEqual(response.get_json()["status"], "ok")
@@ -270,6 +270,39 @@ class WebIntegrationFlowTestCase(unittest.TestCase):
         mock_add_message.assert_any_call("web_flow_001", "assistant", "KUKM adalah aturan kemahasiswaan.")
         mock_full_history.assert_called_once_with("web_flow_001", "web", "b-flow")
         mock_owned_message.assert_called_once_with(101, "web", "b-flow")
+
+
+class EvalApiTestCase(unittest.TestCase):
+    def setUp(self):
+        app.config["TESTING"] = True
+        self.client = app.test_client()
+        self.client.post(
+            "/api/admin/login",
+            json={"username": web_app_module.ADMIN_USERNAME, "password": web_app_module.ADMIN_PASSWORD},
+        )
+
+    @patch("bot.web.routes_eval.build_eval_summary")
+    def test_eval_summary_returns_admin_json(self, mock_summary):
+        mock_summary.return_value = {
+            "counts": {"eval_logs": 14, "eval_labeled": 3, "ragas_rows": 3, "ragas_doc_metrics": 8},
+            "metrics": {"faithfulness": 0.88},
+            "usage_stats": {},
+            "artifacts": {},
+        }
+        response = self.client.get("/api/eval/summary")
+        self.assertEqual(response.status_code, 200)
+        data = response.get_json()
+        self.assertEqual(data["counts"]["eval_logs"], 14)
+        self.assertEqual(data["metrics"]["faithfulness"], 0.88)
+        mock_summary.assert_called_once()
+
+    @patch("bot.web.routes_eval.start_eval_job", return_value=(True, "Proses evaluasi dimulai."))
+    def test_run_ragas_starts_background_job(self, mock_start):
+        response = self.client.post("/api/eval/run-ragas")
+        self.assertEqual(response.status_code, 200)
+        data = response.get_json()
+        self.assertEqual(data["status"], "ok")
+        mock_start.assert_called_once()
 
 
 if __name__ == "__main__":

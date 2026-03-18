@@ -4,43 +4,54 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>UAT Reports - FTI RAG Assistant</title>
-    <meta name="description" content="User Acceptance Testing Reports - Analisis feedback dan performa bot">
+    <title>Reports & Ragas - FTI RAG Assistant</title>
+    <meta name="description" content="Admin reports, Ragas evaluation, dan visualisasi metrik chatbot">
     <link rel="preconnect" href="https://fonts.googleapis.com">
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
     <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
     <link rel="stylesheet" href="{{ url_for('static', filename='style.css') }}">
     <style>
-        * {
-            margin: 0;
-            padding: 0;
-            box-sizing: border-box;
+        html, body {
+            min-height: 100%;
         }
 
-        html,
-        body {
-            height: 100%;
-            overflow: auto;
+        body.reports-page {
+            height: auto;
+            min-height: 100vh;
+            overflow-x: hidden;
+            overflow-y: auto;
         }
 
         .reports-page {
             min-height: 100vh;
             background: var(--bg-primary);
-            padding-bottom: 40px;
+            padding: 18px 0 40px;
         }
 
         .reports-container {
             max-width: 1400px;
             margin: 0 auto;
-            padding: 20px;
+            padding: 0 18px;
         }
 
-        .reports-header {
+        .panel {
             background: var(--bg-secondary);
             border: 1px solid var(--border-color);
             border-radius: var(--radius-md);
-            padding: 24px 28px;
-            margin-bottom: 20px;
+            padding: 22px 24px;
+            margin-bottom: 18px;
+        }
+
+        .reports-header h1 {
+            font-size: 30px;
+            margin: 0 0 6px 0;
+            color: var(--text-primary);
+        }
+
+        .reports-header p {
+            margin: 0;
+            color: var(--text-secondary);
+            font-size: 14px;
         }
 
         .back-link {
@@ -52,110 +63,244 @@
             font-weight: 500;
             font-size: 14px;
             margin-bottom: 12px;
-            transition: opacity 0.2s;
         }
 
-        .back-link:hover {
-            opacity: 0.7;
+        .section-title {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            gap: 12px;
+            margin-bottom: 14px;
         }
 
-        .reports-header h1 {
+        .section-title h2 {
+            margin: 0;
+            color: var(--text-primary);
+            font-size: 20px;
+        }
+
+        .section-title p {
+            margin: 4px 0 0 0;
+            color: var(--text-secondary);
+            font-size: 13px;
+        }
+
+        .stats-grid, .metrics-grid, .artifact-grid, .action-grid {
+            display: grid;
+            gap: 14px;
+        }
+
+        .stats-grid, .metrics-grid {
+            grid-template-columns: repeat(auto-fit, minmax(180px, 1fr));
+        }
+
+        .usage-grid {
+            display: grid;
+            grid-template-columns: repeat(auto-fit, minmax(180px, 1fr));
+            gap: 14px;
+        }
+
+        .artifact-grid {
+            grid-template-columns: repeat(auto-fit, minmax(260px, 1fr));
+        }
+
+        .action-grid {
+            grid-template-columns: repeat(auto-fit, minmax(220px, 1fr));
+        }
+
+        .stat-card, .metric-card, .artifact-card, .action-card {
+            background: var(--bg-tertiary);
+            border: 1px solid var(--border-light);
+            border-radius: var(--radius-md);
+            padding: 16px;
+        }
+
+        .usage-card {
+            background: var(--bg-tertiary);
+            border: 1px solid var(--border-light);
+            border-radius: var(--radius-md);
+            padding: 16px;
+        }
+
+        .stat-label, .metric-label, .usage-label {
+            font-size: 12px;
+            text-transform: uppercase;
+            letter-spacing: 0.4px;
+            color: var(--text-secondary);
+            margin-bottom: 6px;
+        }
+
+        .stat-value, .metric-value, .usage-value {
             font-size: 28px;
             font-weight: 700;
             color: var(--text-primary);
-            margin: 0 0 6px 0;
-        }
-
-        .reports-header p {
-            color: var(--text-secondary);
-            margin: 0;
-            font-size: 14px;
-        }
-
-        .stats-grid {
-            display: grid;
-            grid-template-columns: repeat(auto-fit, minmax(220px, 1fr));
-            gap: 16px;
-            margin-bottom: 20px;
-        }
-
-        .stat-card {
-            background: var(--bg-secondary);
-            border: 1px solid var(--border-color);
-            border-radius: var(--radius-md);
-            padding: 24px;
-        }
-
-        .stat-label {
-            font-size: 13px;
-            color: var(--text-secondary);
-            font-weight: 500;
-            margin-bottom: 8px;
-            text-transform: uppercase;
-            letter-spacing: 0.5px;
-        }
-
-        .stat-value {
-            font-size: 36px;
-            font-weight: 700;
-            color: var(--text-primary);
-        }
-
-        .stat-value.upvote {
-            color: hsl(142, 76%, 45%);
-        }
-
-        .stat-value.downvote {
-            color: hsl(0, 84%, 60%);
         }
 
         .controls-bar {
-            background: var(--bg-secondary);
-            border: 1px solid var(--border-color);
-            border-radius: var(--radius-md);
-            padding: 20px 24px;
-            margin-bottom: 20px;
-        }
-
-        .controls-bar label {
-            display: block;
-            font-weight: 600;
-            color: var(--text-primary);
-            margin-bottom: 10px;
-            font-size: 14px;
+            display: flex;
+            flex-wrap: wrap;
+            gap: 12px;
+            align-items: center;
+            margin-bottom: 14px;
         }
 
         .controls-bar select {
-            width: 100%;
-            max-width: 400px;
-            padding: 10px 14px;
+            min-width: 280px;
+            max-width: 100%;
+            padding: 10px 12px;
             border: 1px solid var(--border-color);
             border-radius: var(--radius-sm);
             background: var(--bg-primary);
             color: var(--text-primary);
             font-family: inherit;
-            font-size: 14px;
+        }
+
+        .action-card strong {
+            display: block;
+            color: var(--text-primary);
+            margin-bottom: 6px;
+        }
+
+        .action-card p {
+            color: var(--text-secondary);
+            font-size: 13px;
+            margin: 0 0 12px 0;
+            min-height: 40px;
+        }
+
+        .btn-primary, .btn-secondary, .btn-warning {
+            border: none;
+            border-radius: var(--radius-sm);
+            padding: 10px 14px;
+            font: inherit;
             cursor: pointer;
-            transition: border-color 0.2s;
         }
 
-        .controls-bar select:hover {
-            border-color: var(--accent);
+        .btn-primary { background: var(--accent); color: white; }
+        .btn-secondary { background: var(--bg-primary); color: var(--text-primary); border: 1px solid var(--border-color); }
+        .btn-warning { background: #f59e0b; color: #111827; }
+
+        .btn-primary:disabled, .btn-secondary:disabled, .btn-warning:disabled {
+            opacity: 0.6;
+            cursor: not-allowed;
         }
 
-        .controls-bar select:focus {
-            outline: none;
-            border-color: var(--accent);
+        .status-card {
+            display: grid;
+            gap: 12px;
+        }
+
+        .status-meta {
+            display: flex;
+            flex-wrap: wrap;
+            gap: 10px;
+            align-items: center;
+        }
+
+        .status-badge {
+            display: inline-flex;
+            align-items: center;
+            gap: 8px;
+            padding: 8px 12px;
+            border-radius: 999px;
+            font-size: 13px;
+            font-weight: 600;
+            background: var(--bg-tertiary);
+            color: var(--text-secondary);
+        }
+
+        .status-badge.running {
+            background: rgba(245, 158, 11, 0.14);
+            color: #d97706;
+        }
+
+        .status-badge.success {
+            background: rgba(34, 197, 94, 0.14);
+            color: #16a34a;
+        }
+
+        .status-badge.error {
+            background: rgba(239, 68, 68, 0.14);
+            color: #dc2626;
+        }
+
+        .progress-shell {
+            width: 100%;
+            height: 12px;
+            border-radius: 999px;
+            background: var(--bg-primary);
+            overflow: hidden;
+            border: 1px solid var(--border-light);
+        }
+
+        .progress-fill {
+            height: 100%;
+            width: 0;
+            background: linear-gradient(90deg, #0ea5e9, #22c55e);
+            transition: width 0.2s ease;
+        }
+
+        .output-log {
+            background: #0f172a;
+            color: #e2e8f0;
+            border-radius: var(--radius-md);
+            padding: 14px;
+            font-size: 12px;
+            line-height: 1.5;
+            min-height: 140px;
+            max-height: 280px;
+            overflow: auto;
+            white-space: pre-wrap;
+        }
+
+        .artifact-card h3 {
+            margin: 0 0 8px 0;
+            color: var(--text-primary);
+            font-size: 15px;
+        }
+
+        .artifact-meta {
+            display: grid;
+            gap: 4px;
+            color: var(--text-secondary);
+            font-size: 12px;
+            margin-bottom: 10px;
+        }
+
+        .artifact-actions {
+            display: flex;
+            gap: 8px;
+            flex-wrap: wrap;
+        }
+
+        .artifact-preview-grid {
+            display: grid;
+            grid-template-columns: repeat(auto-fit, minmax(280px, 1fr));
+            gap: 16px;
+        }
+
+        .preview-card {
+            background: var(--bg-tertiary);
+            border: 1px solid var(--border-light);
+            border-radius: var(--radius-md);
+            padding: 14px;
+        }
+
+        .preview-card h3 {
+            margin: 0 0 12px 0;
+            color: var(--text-primary);
+            font-size: 15px;
+        }
+
+        .preview-card img {
+            width: 100%;
+            height: auto;
+            border-radius: var(--radius-sm);
+            border: 1px solid var(--border-color);
+            background: white;
         }
 
         .table-container {
-            background: var(--bg-secondary);
-            border: 1px solid var(--border-color);
-            border-radius: var(--radius-md);
-            overflow: hidden;
-        }
-
-        .table-wrapper {
             overflow-x: auto;
         }
 
@@ -164,141 +309,72 @@
             border-collapse: collapse;
         }
 
-        .data-table thead {
-            background: var(--bg-tertiary);
-            position: sticky;
-            top: 0;
-            z-index: 10;
+        .data-table th, .data-table td {
+            padding: 12px 10px;
+            border-bottom: 1px solid var(--border-light);
+            text-align: left;
+            vertical-align: top;
+            color: var(--text-primary);
+            font-size: 14px;
         }
 
         .data-table th {
-            padding: 14px 16px;
-            text-align: left;
-            font-weight: 600;
             font-size: 12px;
-            color: var(--text-secondary);
             text-transform: uppercase;
-            letter-spacing: 0.5px;
-            border-bottom: 2px solid var(--border-color);
-        }
-
-        .data-table tbody tr {
-            border-bottom: 1px solid var(--border-light);
-            transition: background-color 0.15s;
-        }
-
-        .data-table tbody tr:last-child {
-            border-bottom: none;
-        }
-
-        .data-table tbody tr:hover {
-            background: var(--bg-tertiary);
-        }
-
-        .data-table td {
-            padding: 16px;
-            color: var(--text-primary);
-            font-size: 14px;
-            vertical-align: top;
-        }
-
-        .td-no {
-            width: 60px;
-            text-align: center;
-            font-weight: 600;
-            color: var(--text-muted);
-            font-size: 13px;
-        }
-
-        .td-conversation {
-            width: 140px;
-            font-family: 'Courier New', monospace;
-            font-size: 11px;
-            color: var(--text-muted);
-        }
-
-        .td-question {
-            max-width: 350px;
-            word-wrap: break-word;
-            line-height: 1.5;
-        }
-
-        .td-answer {
-            max-width: 500px;
-            word-wrap: break-word;
-            line-height: 1.5;
-        }
-
-        .td-vote {
-            width: 100px;
-            text-align: center;
+            letter-spacing: 0.4px;
+            color: var(--text-secondary);
         }
 
         .vote-badge {
             display: inline-block;
-            padding: 6px 12px;
+            padding: 5px 10px;
             border-radius: var(--radius-sm);
-            font-weight: 600;
             font-size: 12px;
+            font-weight: 600;
         }
 
         .vote-badge.upvote {
-            background: hsl(142, 76%, 96%);
-            color: hsl(142, 76%, 40%);
+            background: rgba(34, 197, 94, 0.14);
+            color: #16a34a;
         }
 
         .vote-badge.downvote {
-            background: hsl(0, 84%, 96%);
-            color: hsl(0, 84%, 55%);
+            background: rgba(239, 68, 68, 0.14);
+            color: #dc2626;
         }
 
         .vote-badge.none {
-            background: var(--bg-tertiary);
+            background: var(--bg-primary);
             color: var(--text-muted);
         }
 
-        .empty-state,
-        .loading-state {
-            padding: 80px 20px;
+        .empty-state {
+            padding: 38px 20px;
             text-align: center;
             color: var(--text-secondary);
-            font-size: 15px;
         }
 
         @media (max-width: 768px) {
             .reports-container {
-                padding: 12px;
+                padding: 0 12px;
             }
 
-            .reports-header {
-                padding: 20px;
+            .panel {
+                padding: 18px;
             }
 
             .reports-header h1 {
-                font-size: 22px;
+                font-size: 24px;
             }
 
-            .stats-grid {
-                grid-template-columns: repeat(2, 1fr);
-            }
-
-            .stat-value {
-                font-size: 28px;
+            .controls-bar {
+                flex-direction: column;
+                align-items: stretch;
             }
 
             .controls-bar select {
-                max-width: 100%;
-            }
-
-            .data-table th,
-            .data-table td {
-                padding: 12px 10px;
-                font-size: 13px;
-            }
-
-            .td-conversation,
-            .td-no {
-                display: none;
+                min-width: 0;
+                width: 100%;
             }
         }
     </style>
@@ -306,7 +382,7 @@
 
 <body class="reports-page">
     <div class="reports-container">
-        <div class="reports-header">
+        <section class="panel reports-header">
             <a href="/" class="back-link">
                 <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
                     <line x1="19" y1="12" x2="5" y2="12"></line>
@@ -314,44 +390,187 @@
                 </svg>
                 Kembali ke Chat
             </a>
-            <h1>UAT Reports</h1>
-            <p>Analisis feedback dan performa jawaban bot</p>
-        </div>
+            <h1>Reports & Ragas</h1>
+            <p>Monitoring feedback UAT, evaluasi Ragas, artifact hasil evaluasi, dan visualisasi metrik.</p>
+        </section>
 
-        <!-- Stats -->
-        <div class="stats-grid">
-            <div class="stat-card">
-                <div class="stat-label">Total Upvotes</div>
-                <div class="stat-value upvote" id="stat-upvotes">0</div>
+        <section class="panel">
+            <div class="section-title">
+                <div>
+                    <h2>Ragas Evaluation</h2>
+                    <p>Panel web ini hanya menjalankan CLI yang sudah ada dan membaca file hasilnya.</p>
+                </div>
             </div>
-            <div class="stat-card">
-                <div class="stat-label">Total Downvotes</div>
-                <div class="stat-value downvote" id="stat-downvotes">0</div>
-            </div>
-            <div class="stat-card">
-                <div class="stat-label">Total Responses</div>
-                <div class="stat-value" id="stat-responses">0</div>
-            </div>
-            <div class="stat-card">
-                <div class="stat-label">Conversations</div>
-                <div class="stat-value" id="stat-conversations">0</div>
-            </div>
-        </div>
 
-        <!-- Filters -->
-        <div class="controls-bar">
-            <label for="filter-conversation">Filter by Conversation</label>
-            <select id="filter-conversation">
-                <option value="">Tampilkan Semua</option>
-            </select>
-        </div>
-
-        <!-- Table -->
-        <div class="table-container">
-            <div class="loading-state" id="loading-state">
-                Memuat data...
+            <div class="action-grid" style="margin-bottom: 16px;">
+                <div class="action-card">
+                    <strong>Run Ragas</strong>
+                    <p>Menjalankan `tools/eval_with_ragas.py` untuk membentuk labeled logs dan menghitung metrik Ragas.</p>
+                    <button class="btn-primary" id="btn-run-ragas">Run Ragas</button>
+                </div>
+                <div class="action-card">
+                    <strong>Run Full Eval</strong>
+                    <p>Menjalankan `tools/run_eval_all.py` untuk Ragas dan usage stats sesuai flow CLI yang sekarang.</p>
+                    <button class="btn-warning" id="btn-run-all">Run Full Eval</button>
+                </div>
+                <div class="action-card">
+                    <strong>Generate Visualization</strong>
+                    <p>Menjalankan `tools/visualize_metrics.py` untuk semua visualisasi utama dan menyimpan hasilnya.</p>
+                    <button class="btn-secondary" id="btn-visualize">Generate Visualization</button>
+                </div>
             </div>
-            <div class="table-wrapper" id="table-wrapper" style="display: none;">
+
+            <div class="status-card">
+                <div class="status-meta">
+                    <div class="status-badge" id="eval-status-badge">Idle</div>
+                    <div id="eval-status-message">Belum ada proses aktif.</div>
+                </div>
+                <div class="progress-shell">
+                    <div class="progress-fill" id="eval-progress-fill"></div>
+                </div>
+                <div class="output-log" id="eval-output-log">Belum ada output.</div>
+            </div>
+        </section>
+
+        <section class="panel">
+            <div class="section-title">
+                <div>
+                    <h2>Ragas Summary</h2>
+                    <p>Ringkasan jumlah log, hasil Ragas terbaru, usage stats, dan artifact yang tersedia.</p>
+                </div>
+                <button class="btn-secondary" id="btn-refresh-summary">Refresh Summary</button>
+            </div>
+
+            <div class="stats-grid" style="margin-bottom: 16px;">
+                <div class="stat-card">
+                    <div class="stat-label">Eval Logs</div>
+                    <div class="stat-value" id="count-eval-logs">0</div>
+                </div>
+                <div class="stat-card">
+                    <div class="stat-label">Eval Labeled</div>
+                    <div class="stat-value" id="count-eval-labeled">0</div>
+                </div>
+                <div class="stat-card">
+                    <div class="stat-label">Ragas Rows</div>
+                    <div class="stat-value" id="count-ragas-rows">0</div>
+                </div>
+                <div class="stat-card">
+                    <div class="stat-label">Doc Metrics</div>
+                    <div class="stat-value" id="count-doc-metrics">0</div>
+                </div>
+            </div>
+
+            <div class="metrics-grid" id="metrics-grid">
+                <div class="metric-card">
+                    <div class="metric-label">Faithfulness</div>
+                    <div class="metric-value" id="metric-faithfulness">-</div>
+                </div>
+                <div class="metric-card">
+                    <div class="metric-label">Answer Relevancy</div>
+                    <div class="metric-value" id="metric-answer-relevancy">-</div>
+                </div>
+                <div class="metric-card">
+                    <div class="metric-label">Context Precision</div>
+                    <div class="metric-value" id="metric-context-precision">-</div>
+                </div>
+                <div class="metric-card">
+                    <div class="metric-label">Context Recall</div>
+                    <div class="metric-value" id="metric-context-recall">-</div>
+                </div>
+            </div>
+
+            <div class="section-title" style="margin-top: 18px;">
+                <div>
+                    <h2 style="font-size: 18px;">Usage Stats</h2>
+                    <p>Data ini dibaca langsung dari `logs/usage_stats.json` jika tersedia.</p>
+                </div>
+            </div>
+
+            <div class="usage-grid">
+                <div class="usage-card">
+                    <div class="usage-label">Total Queries</div>
+                    <div class="usage-value" id="usage-total-queries">-</div>
+                </div>
+                <div class="usage-card">
+                    <div class="usage-label">Success Rate</div>
+                    <div class="usage-value" id="usage-success-rate">-</div>
+                </div>
+                <div class="usage-card">
+                    <div class="usage-label">Error Rate</div>
+                    <div class="usage-value" id="usage-error-rate">-</div>
+                </div>
+                <div class="usage-card">
+                    <div class="usage-label">Avg Latency</div>
+                    <div class="usage-value" id="usage-avg-latency">-</div>
+                </div>
+                <div class="usage-card">
+                    <div class="usage-label">Avg Retrieval</div>
+                    <div class="usage-value" id="usage-avg-retrieval">-</div>
+                </div>
+                <div class="usage-card">
+                    <div class="usage-label">Avg LLM</div>
+                    <div class="usage-value" id="usage-avg-llm">-</div>
+                </div>
+            </div>
+        </section>
+
+        <section class="panel">
+            <div class="section-title">
+                <div>
+                    <h2>Evaluation Artifacts</h2>
+                    <p>File JSON, CSV, dan image yang dihasilkan oleh CLI evaluasi dan visualisasi.</p>
+                </div>
+            </div>
+            <div class="artifact-grid" id="artifact-grid"></div>
+        </section>
+
+        <section class="panel">
+            <div class="section-title">
+                <div>
+                    <h2>Visualization Preview</h2>
+                    <p>Preview image hasil visualisasi yang tersedia.</p>
+                </div>
+            </div>
+            <div class="artifact-preview-grid" id="preview-grid">
+                <div class="empty-state">Belum ada visualisasi.</div>
+            </div>
+        </section>
+
+        <section class="panel">
+            <div class="section-title">
+                <div>
+                    <h2>UAT Reports</h2>
+                    <p>Analisis feedback jawaban bot dari data vote percakapan.</p>
+                </div>
+            </div>
+
+            <div class="stats-grid" style="margin-bottom: 16px;">
+                <div class="stat-card">
+                    <div class="stat-label">Total Upvotes</div>
+                    <div class="stat-value" id="stat-upvotes">0</div>
+                </div>
+                <div class="stat-card">
+                    <div class="stat-label">Total Downvotes</div>
+                    <div class="stat-value" id="stat-downvotes">0</div>
+                </div>
+                <div class="stat-card">
+                    <div class="stat-label">Total Responses</div>
+                    <div class="stat-value" id="stat-responses">0</div>
+                </div>
+                <div class="stat-card">
+                    <div class="stat-label">Conversations</div>
+                    <div class="stat-value" id="stat-conversations">0</div>
+                </div>
+            </div>
+
+            <div class="controls-bar">
+                <select id="filter-conversation">
+                    <option value="">Tampilkan Semua Conversation</option>
+                </select>
+                <button class="btn-secondary" id="btn-refresh-reports">Refresh Reports</button>
+            </div>
+
+            <div class="table-container">
                 <table class="data-table">
                     <thead>
                         <tr>
@@ -362,141 +581,14 @@
                             <th>Vote</th>
                         </tr>
                     </thead>
-                    <tbody id="table-body">
-                        <!-- Data -->
-                    </tbody>
+                    <tbody id="table-body"></tbody>
                 </table>
             </div>
-            <div class="empty-state" id="empty-state" style="display: none;">
-                Tidak ada data untuk ditampilkan
-            </div>
-        </div>
+            <div class="empty-state" id="uat-empty-state" style="display:none;">Tidak ada data UAT untuk ditampilkan.</div>
+        </section>
     </div>
 
-    <script>
-        let allData = [];
-
-        async function loadReports(conversationId = '') {
-            const loadingState = document.getElementById('loading-state');
-            const tableWrapper = document.getElementById('table-wrapper');
-            const emptyState = document.getElementById('empty-state');
-
-            loadingState.style.display = 'block';
-            tableWrapper.style.display = 'none';
-            emptyState.style.display = 'none';
-
-            try {
-                const url = conversationId
-                    ? `/api/reports?conversation_id=${encodeURIComponent(conversationId)}`
-                    : '/api/reports';
-
-                const res = await fetch(url);
-                const json = await res.json();
-
-                if (!res.ok) throw new Error(json.error || 'Failed to load reports');
-
-                allData = json.data;
-
-                // Update stats
-                document.getElementById('stat-upvotes').textContent = json.stats.total_upvotes;
-                document.getElementById('stat-downvotes').textContent = json.stats.total_downvotes;
-                document.getElementById('stat-responses').textContent = json.stats.total_responses;
-                document.getElementById('stat-conversations').textContent = json.stats.total_conversations;
-
-                // Populate conversation dropdown (only if showing all)
-                if (!conversationId) {
-                    const dropdown = document.getElementById('filter-conversation');
-                    dropdown.innerHTML = '<option value="">Tampilkan Semua</option>';
-                    json.conversations.forEach(conv => {
-                        const option = document.createElement('option');
-                        option.value = conv.id;
-                        const shortId = conv.id.split('_')[1]?.substring(0, 8) || conv.id.substring(0, 12);
-                        const date = new Date(conv.created_at).toLocaleString('id-ID', {
-                            day: '2-digit',
-                            month: 'short',
-                            hour: '2-digit',
-                            minute: '2-digit'
-                        });
-                        option.textContent = `${shortId} — ${date}`;
-                        dropdown.appendChild(option);
-                    });
-                }
-
-                // Render table
-                renderTable(allData);
-
-                loadingState.style.display = 'none';
-                if (allData.length === 0) {
-                    emptyState.style.display = 'block';
-                } else {
-                    tableWrapper.style.display = 'block';
-                }
-            } catch (error) {
-                console.error('Error loading reports:', error);
-                loadingState.textContent = 'Error: ' + error.message;
-            }
-        }
-
-        function renderTable(data) {
-            const tbody = document.getElementById('table-body');
-            tbody.innerHTML = '';
-
-            data.forEach(row => {
-                const tr = document.createElement('tr');
-
-                // No
-                const tdNo = document.createElement('td');
-                tdNo.className = 'td-no';
-                tdNo.textContent = row.no;
-                tr.appendChild(tdNo);
-
-                // Conversation ID
-                const tdConv = document.createElement('td');
-                tdConv.className = 'td-conversation';
-                const shortId = row.conversation_id.split('_')[1]?.substring(0, 8) || row.conversation_id.substring(0, 12);
-                tdConv.textContent = shortId + '...';
-                tdConv.title = row.conversation_id;
-                tr.appendChild(tdConv);
-
-                // Question
-                const tdQuestion = document.createElement('td');
-                tdQuestion.className = 'td-question';
-                tdQuestion.textContent = row.question;
-                tr.appendChild(tdQuestion);
-
-                // Answer
-                const tdAnswer = document.createElement('td');
-                tdAnswer.className = 'td-answer';
-                tdAnswer.textContent = row.answer;
-                tr.appendChild(tdAnswer);
-
-                // Vote
-                const tdVote = document.createElement('td');
-                tdVote.className = 'td-vote';
-
-                let voteBadge = '';
-                if (row.vote === 1) {
-                    voteBadge = '<span class="vote-badge upvote">Upvote</span>';
-                } else if (row.vote === -1) {
-                    voteBadge = '<span class="vote-badge downvote">Downvote</span>';
-                } else {
-                    voteBadge = '<span class="vote-badge none">—</span>';
-                }
-                tdVote.innerHTML = voteBadge;
-                tr.appendChild(tdVote);
-
-                tbody.appendChild(tr);
-            });
-        }
-
-        // Event listener for conversation filter
-        document.getElementById('filter-conversation').addEventListener('change', (e) => {
-            loadReports(e.target.value);
-        });
-
-        // Load on page load
-        loadReports();
-    </script>
+    <script src="{{ url_for('static', filename='reports.js') }}"></script>
 </body>
 
 </html>

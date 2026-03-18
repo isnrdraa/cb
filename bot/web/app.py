@@ -13,7 +13,7 @@ from collections import defaultdict
 sys.path.insert(0, str(Path(__file__).resolve().parents[2]))
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 
-from flask import Flask, render_template, request, jsonify, session, redirect, url_for, g
+from flask import Flask, render_template, request, jsonify, session, redirect, url_for, g, send_file
 from flask_cors import CORS
 from rag import core as rag
 from rag import config as cfg
@@ -23,6 +23,7 @@ from bot.web.routes_chat import register_chat_routes
 from bot.web.routes_admin import register_admin_routes
 from bot.web.routes_documents import create_document_state, register_document_routes
 from bot.web.routes_maintenance import register_maintenance_routes
+from bot.web.routes_eval import create_eval_state_for_app, register_eval_routes
 from bot.web.services.admin_service import build_runtime_checks, build_startup_summary
 from bot.web.services.settings_service import (
     apply_settings,
@@ -146,6 +147,7 @@ register_public_routes(
 )
 
 _document_state = create_document_state()
+_eval_state = create_eval_state_for_app()
 
 register_chat_routes(
     app=app,
@@ -193,6 +195,15 @@ register_maintenance_routes(
     rag=rag,
     eval_log_json=EVAL_LOG_JSON,
     sync_labeled_from_logs=sync_labeled_from_logs,
+)
+
+register_eval_routes(
+    app=app,
+    request=request,
+    jsonify=jsonify,
+    send_file=send_file,
+    require_admin_api=require_admin_api,
+    state=_eval_state,
 )
 
 # Startup
