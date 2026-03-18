@@ -218,7 +218,7 @@ def register_stream_route(app, request, jsonify, Response, rag, cfg, conv, is_ra
                     rag.QUERY_CACHE.set(query, {
                         "answer": full_answer,
                         "sources": sources,
-                        "retrieved_docs": [],
+                        "retrieved_docs": docs,
                         "time_ms": 0,
                         "cache_hit": False,
                         "retrieval_ms": retrieval_ms,

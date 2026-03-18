@@ -148,11 +148,18 @@ class WebApiTestCase(unittest.TestCase):
     @patch("bot.web.app.conv.add_message", side_effect=[201, 202])
     @patch("bot.web.app.conv.get_history", return_value=[])
     @patch("bot.web.app.conv.create_new_conversation", return_value="web_stream_001")
-    def test_stream_uses_query_cache_shortcut(self, mock_create, mock_history, mock_add_message):
+    @patch("bot.web.services.stream_service.log_eval_event")
+    def test_stream_uses_query_cache_shortcut(self, mock_log_eval, mock_create, mock_history, mock_add_message):
         class FakeCache:
             def get(self, query):
                 self.last_query = query
-                return {"answer": "KUKM adalah aturan kemahasiswaan.", "sources": "Sumber:\n1. KUKM"}
+                return {
+                    "answer": "KUKM adalah aturan kemahasiswaan.",
+                    "sources": "Sumber:\n1. KUKM",
+                    "retrieved_docs": [{"title": "KUKM"}],
+                    "retrieval_ms": 12,
+                    "llm_ms": 34,
+                }
 
         with patch.object(web_app_module.rag, "QUERY_CACHE", FakeCache()):
             response = self.client.post(
@@ -172,6 +179,9 @@ class WebApiTestCase(unittest.TestCase):
         mock_history.assert_called_once_with("web_stream_001")
         mock_add_message.assert_any_call("web_stream_001", "user", "apa itu kukm")
         mock_add_message.assert_any_call("web_stream_001", "assistant", "KUKM adalah aturan kemahasiswaan.")
+        mock_log_eval.assert_called_once()
+        logged_payload = mock_log_eval.call_args.args[1]
+        self.assertEqual(logged_payload["retrieved_docs"], [{"title": "KUKM"}])
 
 
 class WebIntegrationFlowTestCase(unittest.TestCase):
@@ -303,6 +313,21 @@ class EvalApiTestCase(unittest.TestCase):
         data = response.get_json()
         self.assertEqual(data["status"], "ok")
         mock_start.assert_called_once()
+
+    @patch("bot.web.routes_maintenance._reset_eval_logs", return_value=["eval_logs.json"])
+    @patch("bot.web.routes_maintenance._reset_chat_database", return_value={"messages_deleted": 3, "conversations_deleted": 2})
+    @patch("bot.web.routes_maintenance._clear_runtime_caches", return_value={"query_cache_cleared": True, "retrieval_cache_cleared": True})
+    def test_reset_testing_data_returns_summary(self, mock_cache, mock_db, mock_logs):
+        response = self.client.post("/api/testing/reset_all")
+        self.assertEqual(response.status_code, 200)
+        data = response.get_json()
+        self.assertEqual(data["status"], "ok")
+        self.assertEqual(data["db"]["messages_deleted"], 3)
+        self.assertEqual(data["cache"]["query_cache_cleared"], True)
+        self.assertEqual(data["files_reset"], ["eval_logs.json"])
+        mock_cache.assert_called_once()
+        mock_db.assert_called_once()
+        mock_logs.assert_called_once()
 
 
 if __name__ == "__main__":

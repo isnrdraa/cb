@@ -193,6 +193,7 @@ register_maintenance_routes(
     jsonify=jsonify,
     require_admin_api=require_admin_api,
     rag=rag,
+    conv=conv,
     eval_log_json=EVAL_LOG_JSON,
     sync_labeled_from_logs=sync_labeled_from_logs,
 )

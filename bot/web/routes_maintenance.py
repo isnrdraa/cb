@@ -3,6 +3,7 @@ import logging
 import os
 import sys
 import threading
+from pathlib import Path
 
 from rag import embeddings as emb
 from rag import runtime
@@ -10,7 +11,78 @@ from rag import runtime
 logger = logging.getLogger("fti_web.maintenance")
 
 
-def register_maintenance_routes(app, request, jsonify, require_admin_api, rag, eval_log_json, sync_labeled_from_logs):
+def _reset_eval_logs(eval_log_json: Path) -> list[str]:
+    removed_files: list[str] = []
+    logs_dir = eval_log_json.parent
+    array_files = [
+        eval_log_json,
+        logs_dir / "eval_labeled.json",
+        logs_dir / "eval_logs_labeled.json",
+    ]
+    artifact_files = [
+        logs_dir / "ragas_metrics.json",
+        logs_dir / "ragas_eval_rows.json",
+        logs_dir / "ragas_doc_metrics.json",
+        logs_dir / "ragas_doc_metrics.csv",
+        logs_dir / "usage_stats.json",
+        logs_dir / "ragas_metrics_bar.png",
+        logs_dir / "ragas_doc_chart.png",
+        logs_dir / "ragas_doc_heatmap.png",
+        logs_dir / "ragas_eval_pie.png",
+    ]
+
+    for file_path in array_files:
+        file_path.parent.mkdir(parents=True, exist_ok=True)
+        file_path.write_text("[]\n", encoding="utf-8")
+        removed_files.append(file_path.name)
+
+    for file_path in artifact_files:
+        if file_path.exists():
+            file_path.unlink()
+            removed_files.append(file_path.name)
+
+    return removed_files
+
+
+def _reset_chat_database(conv) -> dict:
+    conn = conv.get_connection()
+    try:
+        with conn.cursor() as cursor:
+            cursor.execute("SELECT COUNT(*) AS count FROM conversation_messages")
+            message_count = int((cursor.fetchone() or {}).get("count", 0))
+            cursor.execute("SELECT COUNT(*) AS count FROM conversations")
+            conversation_count = int((cursor.fetchone() or {}).get("count", 0))
+            cursor.execute("DELETE FROM conversation_messages")
+            cursor.execute("DELETE FROM conversations")
+        conn.commit()
+        return {
+            "messages_deleted": message_count,
+            "conversations_deleted": conversation_count,
+        }
+    finally:
+        conn.close()
+
+
+def _clear_runtime_caches(rag) -> dict:
+    from rag import retrieval
+
+    cleared = {
+        "query_cache_cleared": False,
+        "retrieval_cache_cleared": False,
+    }
+
+    if getattr(rag, "QUERY_CACHE", None) is not None:
+        rag.QUERY_CACHE.clear()
+        cleared["query_cache_cleared"] = True
+
+    if getattr(retrieval, "RETRIEVAL_CACHE", None) is not None:
+        retrieval.RETRIEVAL_CACHE.clear()
+        cleared["retrieval_cache_cleared"] = True
+
+    return cleared
+
+
+def register_maintenance_routes(app, request, jsonify, require_admin_api, rag, conv, eval_log_json, sync_labeled_from_logs):
     @app.route('/api/server/restart', methods=['POST'])
     @require_admin_api
     def restart_server():
@@ -79,5 +151,30 @@ def register_maintenance_routes(app, request, jsonify, require_admin_api, rag, e
             except Exception as e:
                 logger.warning("eval_ground_truth_sync_failed error=%s", e)
             return jsonify({'status': 'ok', 'message': 'Ground truth updated successfully', 'updated_entry': {'query': query or timestamp, 'ground_truth': ground_truth}})
+        except Exception as e:
+            return jsonify({'error': str(e)}), 500
+
+    @app.route('/api/testing/reset_all', methods=['POST'])
+    @require_admin_api
+    def reset_all_testing_data():
+        try:
+            cache_info = _clear_runtime_caches(rag)
+            db_info = _reset_chat_database(conv)
+            files_reset = _reset_eval_logs(eval_log_json)
+            logger.info(
+                "testing_data_reset messages_deleted=%s conversations_deleted=%s files_reset=%s query_cache_cleared=%s retrieval_cache_cleared=%s",
+                db_info["messages_deleted"],
+                db_info["conversations_deleted"],
+                len(files_reset),
+                cache_info["query_cache_cleared"],
+                cache_info["retrieval_cache_cleared"],
+            )
+            return jsonify({
+                'status': 'ok',
+                'message': 'Cache, logs evaluasi, dan data chat DB berhasil direset.',
+                'db': db_info,
+                'files_reset': files_reset,
+                'cache': cache_info,
+            })
         except Exception as e:
             return jsonify({'error': str(e)}), 500

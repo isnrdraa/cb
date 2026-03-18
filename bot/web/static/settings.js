@@ -276,6 +276,30 @@ async function restartServer() {
     }
 }
 
+async function resetTestingData() {
+    if (!confirm('Yakin ingin menghapus cache, logs evaluasi, visualisasi lama, dan seluruh data chat di database? Aksi ini tidak bisa dibatalkan.')) return;
+
+    const btn = document.getElementById('btn-reset-testing');
+    btn.textContent = 'Mereset...';
+    btn.disabled = true;
+
+    try {
+        const res = await fetch('/api/testing/reset_all', { method: 'POST' });
+        const data = await res.json();
+        if (!res.ok) {
+            throw new Error(data.error || 'Gagal reset data testing');
+        }
+        showToast(data.message || 'Data testing berhasil direset', 'success');
+        loadStats();
+    } catch (e) {
+        console.error('Reset testing data error:', e);
+        showToast(e.message || 'Gagal reset data testing', 'error');
+    } finally {
+        btn.textContent = 'Reset Testing Data';
+        btn.disabled = false;
+    }
+}
+
 function showToast(message, type = 'success') {
     const existing = document.querySelector('.toast');
     if (existing) existing.remove();
