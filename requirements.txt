@@ -35,3 +35,4 @@ undetected-chromedriver
 # Developer and maintenance tools
 huggingface-hub
 matplotlib
+rapidfuzz
