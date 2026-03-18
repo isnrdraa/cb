@@ -17,8 +17,13 @@ def register_public_routes(
         return render_template("index.html")
 
     @app.route("/docs")
+    @require_admin_page
     def docs_page():
         return render_template("docs.html")
+
+    @app.route("/faq")
+    def faq_page():
+        return render_template("faq.html")
 
     @app.route("/admin/login")
     def admin_login_page():

@@ -1,0 +1,376 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>FAQ - FTI RAG Assistant</title>
+    <meta name="description" content="Panduan penggunaan, cakupan data, batasan chatbot, dan ketentuan UAT FTI RAG Assistant">
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
+    <link rel="stylesheet" href="{{ url_for('static', filename='style.css') }}">
+    <style>
+        body.faq-page {
+            overflow: auto;
+            background: linear-gradient(180deg, #f8fafc 0%, #eef3f8 100%);
+        }
+        .faq-topbar {
+            position: sticky;
+            top: 0;
+            z-index: 10;
+            background: rgba(255, 255, 255, 0.92);
+            backdrop-filter: blur(10px);
+            border-bottom: 1px solid var(--border-color);
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            gap: 12px;
+            padding: 12px 20px;
+        }
+        .faq-shell {
+            max-width: 1180px;
+            margin: 0 auto;
+            padding: 22px 18px 40px;
+            display: grid;
+            grid-template-columns: 280px minmax(0, 1fr);
+            gap: 18px;
+            align-items: start;
+        }
+        .faq-sidebar {
+            position: sticky;
+            top: 78px;
+            background: var(--bg-primary);
+            border: 1px solid var(--border-color);
+            border-radius: var(--radius-lg);
+            padding: 16px;
+            box-shadow: var(--shadow-sm);
+        }
+        .faq-sidebar h2 {
+            font-size: 14px;
+            margin-bottom: 12px;
+        }
+        .faq-nav {
+            list-style: none;
+            margin: 0;
+            padding: 0;
+        }
+        .faq-nav li {
+            margin-bottom: 6px;
+        }
+        .faq-nav a {
+            display: block;
+            text-decoration: none;
+            color: var(--text-secondary);
+            background: var(--bg-secondary);
+            border: 1px solid var(--border-light);
+            border-radius: var(--radius-sm);
+            padding: 8px 10px;
+            font-size: 13px;
+            font-weight: 600;
+        }
+        .faq-nav a:hover {
+            color: var(--text-primary);
+            background: var(--bg-hover);
+            border-color: var(--border-color);
+        }
+        .faq-content {
+            min-width: 0;
+        }
+        .hero-card,
+        .faq-card {
+            background: var(--bg-primary);
+            border: 1px solid var(--border-color);
+            border-radius: var(--radius-lg);
+            padding: 22px;
+            margin-bottom: 14px;
+            box-shadow: var(--shadow-sm);
+        }
+        .hero-card {
+            background: linear-gradient(135deg, #0f172a 0%, #1d4ed8 100%);
+            color: white;
+            overflow: hidden;
+        }
+        .hero-card h1 {
+            margin: 0 0 8px 0;
+            font-size: 30px;
+        }
+        .hero-card p {
+            margin: 0;
+            max-width: 760px;
+            color: rgba(255, 255, 255, 0.86);
+            line-height: 1.65;
+        }
+        .hero-badges {
+            display: flex;
+            flex-wrap: wrap;
+            gap: 10px;
+            margin-top: 16px;
+        }
+        .hero-badge {
+            padding: 8px 12px;
+            border-radius: 999px;
+            background: rgba(255, 255, 255, 0.12);
+            border: 1px solid rgba(255, 255, 255, 0.18);
+            font-size: 12px;
+            font-weight: 600;
+        }
+        .faq-card h2 {
+            margin: 0 0 8px 0;
+            font-size: 20px;
+        }
+        .faq-card h3 {
+            margin: 18px 0 8px;
+            font-size: 15px;
+        }
+        .faq-card p {
+            margin: 0 0 10px 0;
+            color: var(--text-secondary);
+            line-height: 1.7;
+            font-size: 14px;
+        }
+        .faq-list {
+            margin: 0 0 8px 18px;
+            color: var(--text-secondary);
+            line-height: 1.7;
+            font-size: 14px;
+        }
+        .faq-list li {
+            margin-bottom: 6px;
+        }
+        .faq-grid {
+            display: grid;
+            grid-template-columns: repeat(auto-fit, minmax(220px, 1fr));
+            gap: 10px;
+            margin-top: 10px;
+        }
+        .faq-panel {
+            border: 1px solid var(--border-color);
+            border-radius: var(--radius-md);
+            background: var(--bg-secondary);
+            padding: 14px;
+        }
+        .faq-panel strong {
+            display: block;
+            margin-bottom: 6px;
+            font-size: 13px;
+        }
+        .faq-panel p {
+            margin: 0;
+            font-size: 13px;
+        }
+        .faq-qa {
+            border-top: 1px solid var(--border-light);
+            padding-top: 14px;
+            margin-top: 14px;
+        }
+        .faq-qa:first-of-type {
+            border-top: none;
+            padding-top: 0;
+            margin-top: 0;
+        }
+        .faq-question {
+            font-weight: 700;
+            color: var(--text-primary);
+            margin-bottom: 6px;
+        }
+        .strict-box {
+            border: 1px solid #fecaca;
+            background: #fff7ed;
+            border-radius: var(--radius-md);
+            padding: 14px;
+            margin-top: 10px;
+        }
+        .strict-box strong {
+            display: block;
+            margin-bottom: 6px;
+            color: #9a3412;
+        }
+        .strict-box p,
+        .strict-box li {
+            color: #7c2d12;
+        }
+        @media (max-width: 980px) {
+            .faq-shell {
+                grid-template-columns: 1fr;
+            }
+            .faq-sidebar {
+                position: static;
+            }
+            .hero-card h1 {
+                font-size: 26px;
+            }
+        }
+    </style>
+</head>
+<body class="faq-page">
+    <header class="faq-topbar">
+        <a href="/" class="back-link">
+            <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                <line x1="19" y1="12" x2="5" y2="12"></line>
+                <polyline points="12 19 5 12 12 5"></polyline>
+            </svg>
+            Kembali ke Chat
+        </a>
+        <h1 style="font-size:18px; margin:0;">FAQ Pengguna</h1>
+        <div></div>
+    </header>
+
+    <div class="faq-shell">
+        <aside class="faq-sidebar">
+            <h2>Isi Halaman</h2>
+            <ul class="faq-nav">
+                <li><a href="#penggunaan">Cara Penggunaan</a></li>
+                <li><a href="#sumber-data">Sumber Data</a></li>
+                <li><a href="#keterbatasan">Keterbatasan</a></li>
+                <li><a href="#pemahaman">Batasan Pemahaman</a></li>
+                <li><a href="#uat">Aturan UAT</a></li>
+                <li><a href="#faq">FAQ</a></li>
+            </ul>
+        </aside>
+
+        <main class="faq-content">
+            <section class="hero-card">
+                <h1>FAQ dan Ketentuan Penggunaan</h1>
+                <p>
+                    Chatbot ini ditujukan untuk membantu tanya jawab seputar UKSW dan terutama Fakultas Teknologi Informasi UKSW,
+                    dengan jawaban yang bergantung pada data sumber yang tersedia di knowledge base sistem.
+                </p>
+                <div class="hero-badges">
+                    <span class="hero-badge">Fokus: UKSW dan FTI</span>
+                    <span class="hero-badge">Bukan sumber keputusan resmi</span>
+                    <span class="hero-badge">Vote dipakai untuk UAT</span>
+                </div>
+            </section>
+
+            <section class="faq-card" id="penggunaan">
+                <h2>1. Cara Penggunaan dan Fitur</h2>
+                <p>Gunakan chatbot untuk mengajukan pertanyaan yang relevan dengan UKSW atau FTI UKSW.</p>
+                <ol class="faq-list">
+                    <li>Buka halaman chatbot.</li>
+                    <li>Ketik pertanyaan pada kolom chat.</li>
+                    <li>Tunggu jawaban dari sistem.</li>
+                    <li>Lanjutkan percakapan jika masih dalam topik yang sama.</li>
+                    <li>Berikan upvote atau downvote pada jawaban jika kamu sedang melakukan UAT.</li>
+                </ol>
+                <div class="faq-grid">
+                    <div class="faq-panel">
+                        <strong>Fitur chat</strong>
+                        <p>Tanya jawab, riwayat percakapan, dan chat baru per sesi.</p>
+                    </div>
+                    <div class="faq-panel">
+                        <strong>Fitur evaluasi pengguna</strong>
+                        <p>Setiap jawaban bisa diberi upvote atau downvote untuk membantu evaluasi UAT.</p>
+                    </div>
+                    <div class="faq-panel">
+                        <strong>Fitur sumber pengetahuan</strong>
+                        <p>Jawaban diambil dari knowledge base yang telah discrape atau diunggah ke sistem.</p>
+                    </div>
+                </div>
+            </section>
+
+            <section class="faq-card" id="sumber-data">
+                <h2>2. Sumber Data Chatbot dan Cakupan Data</h2>
+                <p>Chatbot mengambil jawaban dari data yang memang tersedia di sistem. Cakupan utamanya adalah informasi yang relevan dengan UKSW dan terutama FTI UKSW.</p>
+                <ul class="faq-list">
+                    <li>Halaman website FTI UKSW yang telah discrape, seperti profil, visi-misi, fasilitas, kemahasiswaan, alumni, program studi, staf, unduhan, dan berita.</li>
+                    <li>Kamus singkatan yang digunakan di lingkungan UKSW.</li>
+                    <li>Sebagian konten Instagram yang relevan dengan UKSW atau FTI, terutama kemahasiswaan dan karier.</li>
+                    <li>Dokumen yang diunggah ke sistem dan relevan dengan UKSW atau FTI, misalnya jadwal, formulir, struktur organisasi, dan dokumen akademik atau administratif.</li>
+                </ul>
+                <div class="strict-box">
+                    <strong>Cakupan resmi penggunaan chatbot</strong>
+                    <p>
+                        Untuk penggunaan normal, chatbot ini harus dipahami sebagai chatbot informasi UKSW/FTI. Konten uji coba upload dokumen di luar konteks itu
+                        tidak dianggap sebagai cakupan utama layanan bagi pengguna akhir.
+                    </p>
+                </div>
+            </section>
+
+            <section class="faq-card" id="keterbatasan">
+                <h2>3. Keterbatasan Informasi dan Ketergantungan pada Data Sumber</h2>
+                <p>Jawaban chatbot sepenuhnya bergantung pada data sumber yang tersedia di knowledge base.</p>
+                <ul class="faq-list">
+                    <li>Jika data sumber belum ada, chatbot bisa tidak menjawab dengan tepat.</li>
+                    <li>Jika data sumber sudah lama, jawaban bisa ikut tertinggal.</li>
+                    <li>Jika halaman atau dokumen sumber berubah tetapi belum diperbarui ke sistem, jawaban bisa tidak lagi akurat.</li>
+                    <li>Chatbot tidak menjamin semua informasi UKSW atau FTI sudah lengkap di knowledge base.</li>
+                </ul>
+                <p>Karena itu, jawaban chatbot tidak boleh dianggap sebagai pengganti dokumen resmi, pengumuman resmi, atau konfirmasi dari unit terkait.</p>
+            </section>
+
+            <section class="faq-card" id="pemahaman">
+                <h2>4. Batasan Pemahaman Chatbot</h2>
+                <ul class="faq-list">
+                    <li>Chatbot lebih cocok untuk pertanyaan yang jelas dan berada dalam konteks UKSW atau FTI.</li>
+                    <li>Pertanyaan yang terlalu singkat, ambigu, atau tanpa konteks bisa ditafsirkan keliru.</li>
+                    <li>Chatbot tidak selalu memahami maksud implisit pengguna.</li>
+                    <li>Chatbot tidak cocok dijadikan satu-satunya dasar untuk keputusan penting, terutama keputusan akademik atau administratif.</li>
+                    <li>Chatbot bisa menjawab terlalu yakin meskipun sumbernya terbatas, sehingga hasilnya tetap perlu diverifikasi.</li>
+                </ul>
+            </section>
+
+            <section class="faq-card" id="uat">
+                <h2>5. Penjelasan Upvote/Downvote untuk UAT</h2>
+                <p>Fitur vote dipakai untuk evaluasi UAT, jadi penggunaannya harus ketat dan konsisten.</p>
+
+                <h3>Kapan gunakan upvote</h3>
+                <ul class="faq-list">
+                    <li>Jawaban relevan dengan pertanyaan.</li>
+                    <li>Jawaban sesuai konteks UKSW atau FTI.</li>
+                    <li>Jawaban cukup jelas dan membantu.</li>
+                    <li>Isi jawaban selaras dengan data sumber yang tersedia.</li>
+                </ul>
+
+                <h3>Kapan gunakan downvote</h3>
+                <ul class="faq-list">
+                    <li>Jawaban salah atau menyesatkan.</li>
+                    <li>Jawaban tidak menjawab pertanyaan.</li>
+                    <li>Jawaban keluar dari konteks UKSW atau FTI padahal pertanyaannya masih dalam cakupan sistem.</li>
+                    <li>Jawaban terlalu yakin terhadap informasi yang seharusnya tidak ada di data sumber.</li>
+                    <li>Jawaban bertentangan dengan sumber resmi yang tersedia.</li>
+                </ul>
+
+                <div class="strict-box">
+                    <strong>Batasan ketat penggunaan vote</strong>
+                    <ul class="faq-list">
+                        <li>Vote hanya untuk kualitas jawaban, bukan untuk menilai desain web, kecepatan jaringan, atau preferensi pribadi.</li>
+                        <li>Vote sebaiknya diberikan hanya pada jawaban yang memang sedang diuji dalam cakupan UKSW atau FTI.</li>
+                        <li>Pertanyaan di luar cakupan sistem tidak boleh dijadikan dasar utama menilai kualitas domain chatbot.</li>
+                        <li>Satu jawaban dinilai satu kali secara sadar, bukan untuk spam klik.</li>
+                        <li>Jika pengguna tahu sumber resmi bertentangan dengan jawaban chatbot, gunakan downvote.</li>
+                    </ul>
+                </div>
+            </section>
+
+            <section class="faq-card" id="faq">
+                <h2>FAQ</h2>
+
+                <div class="faq-qa">
+                    <div class="faq-question">Apakah chatbot selalu benar?</div>
+                    <p>Tidak. Chatbot bisa salah jika data sumber belum lengkap, belum diperbarui, atau pertanyaannya ambigu.</p>
+                </div>
+
+                <div class="faq-qa">
+                    <div class="faq-question">Apakah chatbot bisa menjawab semua hal tentang UKSW?</div>
+                    <p>Tidak. Fokus utamanya adalah data yang memang tersedia di knowledge base aktif, terutama yang terkait dengan FTI dan konteks UKSW yang relevan.</p>
+                </div>
+
+                <div class="faq-qa">
+                    <div class="faq-question">Kalau jawaban terasa kurang yakin atau kurang lengkap, apa yang harus dilakukan?</div>
+                    <p>Periksa kembali ke halaman sumber, dokumen asli, atau pihak resmi terkait di UKSW atau FTI.</p>
+                </div>
+
+                <div class="faq-qa">
+                    <div class="faq-question">Apakah semua dokumen yang pernah diunggah otomatis menjadi rujukan utama chatbot?</div>
+                    <p>Tidak. Yang dianggap cakupan utama tetap informasi UKSW atau FTI yang relevan dan memang dimaksudkan menjadi knowledge base chatbot.</p>
+                </div>
+
+                <div class="faq-qa">
+                    <div class="faq-question">Apakah vote pengguna dipakai untuk evaluasi sistem?</div>
+                    <p>Ya. Upvote dan downvote dipakai untuk membantu evaluasi UAT, jadi penggunaannya harus konsisten dan sesuai aturan di atas.</p>
+                </div>
+            </section>
+        </main>
+    </div>
+</body>
+</html>
