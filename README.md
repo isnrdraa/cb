@@ -10,6 +10,7 @@ Project ini mencakup:
 - penyimpanan history chat ke MySQL
 - logging evaluasi untuk Ragas
 - util evaluasi dan visualisasi di folder `tools/`
+- halaman FAQ publik dan panel admin berbasis web
 
 ## Fitur Utama
 
@@ -18,6 +19,8 @@ Project ini mencakup:
 - Session chat tersimpan di database
 - Logging query/response ke `logs/eval_logs.json`
 - Evaluasi Ragas dari log chat
+- Reports web untuk UAT, Ragas, usage stats, dan visualisasi
+- FAQ publik di `/faq` dan dokumentasi admin di `/docs`
 - Opsi menjalankan service web lewat `systemd`
 
 ## Struktur Folder Penting
@@ -259,6 +262,85 @@ Web app akan berjalan di:
 ```text
 http://localhost:5000
 ```
+
+Endpoint halaman yang relevan:
+
+- `/` untuk chat utama
+- `/faq` untuk panduan pengguna umum
+- `/settings` untuk panel admin
+- `/documents` untuk manajemen dokumen admin
+- `/reports` untuk laporan UAT dan evaluasi
+- `/docs` untuk dokumentasi teknis/admin
+
+Catatan akses:
+
+- `/faq` dapat diakses publik
+- `/docs`, `/settings`, `/documents`, dan `/reports` membutuhkan login admin
+
+## Menjalankan Evaluasi Ragas
+
+Log chat web otomatis masuk ke:
+
+```text
+logs/eval_logs.json
+```
+
+Untuk evaluasi Ragas secara eksplisit dari raw logs terbaru:
+
+```bash
+python tools/eval_with_ragas.py --input logs/eval_logs.json
+```
+
+Untuk menjalankan evaluasi penuh beserta export usage stats:
+
+```bash
+python tools/run_eval_all.py
+```
+
+Flow `run_eval_all.py` saat ini:
+
+- membaca `logs/eval_logs.json`
+- membentuk `logs/eval_labeled.json`
+- menghitung metrik Ragas
+- mengekspor `logs/usage_stats.json`
+
+## Menjalankan Service Web dengan systemd
+
+File service yang disediakan:
+
+- [fti-rag-web.service](/home/ardiva/chatbot/wo-ragaas/cb/fti-rag-web.service)
+
+Pasang service:
+
+```bash
+sudo cp /home/ardiva/chatbot/wo-ragaas/cb/fti-rag-web.service /etc/systemd/system/
+sudo systemctl daemon-reload
+sudo systemctl enable fti-rag-web
+sudo systemctl start fti-rag-web
+```
+
+Cek status:
+
+```bash
+sudo systemctl status fti-rag-web
+```
+
+Lihat log:
+
+```bash
+journalctl -u fti-rag-web -f
+```
+
+## Reset Data Testing
+
+Untuk pengujian fresh, panel admin menyediakan reset data testing yang akan:
+
+- membersihkan query cache dan retrieval cache
+- mengosongkan file log evaluasi
+- menghapus artifact evaluasi lama
+- menghapus data chat dan vote di database
+
+Fitur ini tersedia melalui halaman `/settings` dan ditujukan hanya untuk kebutuhan testing.
 
 Halaman penting:
 
