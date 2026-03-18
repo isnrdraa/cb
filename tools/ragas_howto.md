@@ -7,7 +7,7 @@ Setelah data pertanyaan-jawaban dari chatbot web sudah banyak terkumpul di `logs
 Perintah:
 
 ```bash
-python tools/eval_with_ragas.py
+python tools/eval_with_ragas.py --input logs/eval_logs.json
 ```
 
 Yang dilakukan script ini:
@@ -36,8 +36,8 @@ python tools/run_eval_all.py
 
 Script ini akan:
 
-- menjalankan `eval_with_ragas.py`
-- menjalankan `usage_stats.py --labeled`
+- menjalankan `eval_with_ragas.py --input logs/eval_logs.json`
+- menjalankan `usage_stats.py --labeled --export`
 
 ## 3. Setelah evaluasi, jalankan visualisasi
 
@@ -60,7 +60,7 @@ python tools/visualize_metrics.py --input ../logs/ragas_metrics.json --type raga
 Urutan pakai yang paling umum:
 
 ```bash
-python tools/eval_with_ragas.py
+python tools/eval_with_ragas.py --input logs/eval_logs.json
 python tools/visualize_metrics.py --input ../logs/ragas_metrics.json --type bar
 ```
 

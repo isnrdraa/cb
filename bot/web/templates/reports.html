@@ -405,12 +405,12 @@
             <div class="action-grid" style="margin-bottom: 16px;">
                 <div class="action-card">
                     <strong>Run Ragas</strong>
-                    <p>Menjalankan `tools/eval_with_ragas.py` untuk membentuk labeled logs dan menghitung metrik Ragas.</p>
+                    <p>Menjalankan `tools/eval_with_ragas.py --input logs/eval_logs.json` agar evaluasi selalu mulai dari raw logs terbaru.</p>
                     <button class="btn-primary" id="btn-run-ragas">Run Ragas</button>
                 </div>
                 <div class="action-card">
                     <strong>Run Full Eval</strong>
-                    <p>Menjalankan `tools/run_eval_all.py` untuk Ragas dan usage stats sesuai flow CLI yang sekarang.</p>
+                    <p>Menjalankan `tools/run_eval_all.py` untuk evaluasi dari raw logs terbaru lalu export usage stats.</p>
                     <button class="btn-warning" id="btn-run-all">Run Full Eval</button>
                 </div>
                 <div class="action-card">

@@ -217,7 +217,7 @@ def start_eval_job(state, action: str):
     python_exec = sys.executable
     commands: list[list[str]]
     if action == "run_ragas":
-        commands = [[python_exec, str(TOOLS_DIR / "eval_with_ragas.py")]]
+        commands = [[python_exec, str(TOOLS_DIR / "eval_with_ragas.py"), "--input", str(LOGS_DIR / "eval_logs.json")]]
     elif action == "run_all":
         commands = [[python_exec, str(TOOLS_DIR / "run_eval_all.py")]]
     elif action == "visualize_all":
