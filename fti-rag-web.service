@@ -1,0 +1,17 @@
+[Unit]
+Description=FTI RAG Web App
+After=network.target
+
+[Service]
+Type=simple
+User=ardiva
+WorkingDirectory=/home/ardiva/chatbot/wo-ragaas/cb
+Environment=PYTHONUNBUFFERED=1
+ExecStart=/home/ardiva/chatbot/env/bin/python3 -m bot.web.app
+Restart=always
+RestartSec=5
+StandardOutput=journal
+StandardError=journal
+
+[Install]
+WantedBy=multi-user.target
