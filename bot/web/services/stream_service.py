@@ -148,6 +148,7 @@ def register_stream_route(app, request, jsonify, Response, rag, cfg, conv, is_ra
                         cached_answer = (cached.get("answer") or "").strip()
                         cached_sources = (cached.get("sources") or "").strip()
                         if cached_answer:
+                            total_ms = int((time.time() - start_time) * 1000)
                             conv.add_message(chat_id, "user", query)
                             assistant_message_id = conv.add_message(chat_id, "assistant", cached_answer)
                             logger.info("chat_stream cache_hit query=%r chat_id=%s", query, chat_id)
@@ -155,7 +156,18 @@ def register_stream_route(app, request, jsonify, Response, rag, cfg, conv, is_ra
                             yield _sse({"type": "content", "text": cached_answer, "chat_id": chat_id})
                             if cached_sources:
                                 yield _sse({"type": "sources", "text": cached_sources, "docs_count": 0})
-                            yield _sse({"type": "done", "time_ms": int((time.time() - start_time) * 1000), "chat_id": chat_id, "message_id": assistant_message_id})
+                            yield _sse({"type": "done", "time_ms": total_ms, "chat_id": chat_id, "message_id": assistant_message_id})
+                            log_eval_event(
+                                query,
+                                {
+                                    "answer": cached_answer,
+                                    "retrieved_docs": cached.get("retrieved_docs") or [],
+                                    "time_ms": total_ms,
+                                    "retrieval_ms": cached.get("retrieval_ms", 0),
+                                    "llm_ms": cached.get("llm_ms", 0),
+                                },
+                                extra={"ground_truth": ground_truth, "intent": intent, "status": "success"},
+                            )
                             return
 
                 yield _sse({"type": "status", "message": "Mencari dokumen...", "chat_id": chat_id})

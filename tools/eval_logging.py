@@ -13,32 +13,16 @@ File yang dikelola:
 - logs/eval_logs.json          : semua log (JSON array)
 - logs/eval_labeled.json       : hanya log yang sudah dilabel
 - logs/eval_logs_labeled.json  : legacy/kompat
-
-Catatan:
-- Sinkronisasi file labeled menggunakan export_labeled_logs()
-  dari tools/add_ground_truth.py supaya formatnya konsisten.
 """
 
 from __future__ import annotations
 
 import json
-from datetime import datetime
+from datetime import datetime, timezone
 from pathlib import Path
 from typing import Any, List, Dict
 
 import psutil
-
-try:
-    # Reuse util dari add_ground_truth agar labeled log konsisten
-    from .add_ground_truth import export_labeled_logs, _normalize_doc_id as _normalize_doc_id_ag
-except Exception:  # pragma: no cover
-    export_labeled_logs = None  # type: ignore
-
-    def _normalize_doc_id_ag(x: Any) -> str | None:  # type: ignore
-        if x is None:
-            return None
-        s = str(x).strip()
-        return s or None
 
 
 # Path: dari openrouter/tools/eval_logging.py -> parents[1] = openrouter/
@@ -47,6 +31,8 @@ LOG_DIR = OPENROUTER_DIR / "logs"
 LOG_DIR.mkdir(parents=True, exist_ok=True)
 
 EVAL_LOG_JSON = LOG_DIR / "eval_logs.json"  # JSON array
+EVAL_LABELED_JSON = LOG_DIR / "eval_labeled.json"
+EVAL_LOGS_LABELED_JSON = LOG_DIR / "eval_logs_labeled.json"
 
 
 def _safe_doc_id(doc: dict) -> str:
@@ -82,8 +68,94 @@ def _safe_doc_id(doc: dict) -> str:
 
 
 def _normalize_doc_id(doc_id: Any) -> str | None:
-    """Wrapper ke _normalize_doc_id dari add_ground_truth (jika ada)."""
-    return _normalize_doc_id_ag(doc_id)
+    """Normalisasi doc id: buang None / string kosong / 'None'."""
+    if doc_id is None:
+        return None
+    s = str(doc_id).strip()
+    if not s or s.lower() == "none":
+        return None
+    return s
+
+
+def _now_iso() -> str:
+    return datetime.now(timezone.utc).astimezone().isoformat()
+
+
+def _normalize_retrieval_fields(log_entry: Dict[str, Any]) -> Dict[str, Any]:
+    retrieved_docs = log_entry.get("retrieved_docs") or []
+    similarity_scores = log_entry.get("similarity_scores") or []
+
+    if not isinstance(retrieved_docs, list):
+        retrieved_docs = []
+    if not isinstance(similarity_scores, list):
+        similarity_scores = []
+
+    cleaned_docs: List[str] = []
+    cleaned_scores: List[float] = []
+
+    for idx, raw_doc in enumerate(retrieved_docs):
+        doc_id = _normalize_doc_id(raw_doc)
+        if doc_id is None:
+            continue
+        cleaned_docs.append(doc_id)
+        if idx < len(similarity_scores):
+            try:
+                cleaned_scores.append(float(similarity_scores[idx]))
+            except Exception:
+                pass
+
+    log_entry["retrieved_docs"] = cleaned_docs
+    log_entry["similarity_scores"] = cleaned_scores
+    return log_entry
+
+
+def _has_ground_truth(log_entry: Dict[str, Any]) -> bool:
+    ground_truth = log_entry.get("ground_truth") or []
+    return isinstance(ground_truth, list) and any(_normalize_doc_id(x) for x in ground_truth)
+
+
+def _bootstrap_ground_truth(
+    log_entry: Dict[str, Any],
+    *,
+    min_score: float = 0.0,
+    top_k: int = 5,
+) -> bool:
+    if _has_ground_truth(log_entry):
+        return False
+
+    docs = log_entry.get("retrieved_docs") or []
+    scores = log_entry.get("similarity_scores") or []
+
+    if not isinstance(docs, list) or not docs:
+        return False
+    if not isinstance(scores, list):
+        scores = []
+
+    ground_truth: List[str] = []
+    for idx, raw_doc in enumerate(docs):
+        doc_id = _normalize_doc_id(raw_doc)
+        if doc_id is None:
+            continue
+
+        score = None
+        if idx < len(scores):
+            try:
+                score = float(scores[idx])
+            except Exception:
+                score = None
+
+        if score is None or score >= min_score:
+            ground_truth.append(doc_id)
+        if top_k and len(ground_truth) >= top_k:
+            break
+
+    if not ground_truth:
+        return False
+
+    log_entry["ground_truth"] = ground_truth
+    log_entry["label_status"] = "auto_from_retrieved_docs"
+    log_entry["labeled_at"] = _now_iso()
+    return True
 
 
 def _load_all_logs() -> List[Dict[str, Any]]:
@@ -120,17 +192,88 @@ def _save_all_logs(all_logs: List[Dict[str, Any]]) -> None:
         f.flush()
 
 
-def sync_labeled_from_logs(all_logs: List[Dict[str, Any]]) -> None:
-    """
-    Sinkronkan eval_labeled.json & eval_logs_labeled.json
-    menggunakan helper dari add_ground_truth.py (export_labeled_logs).
-    """
-    if export_labeled_logs is None:
-        return
+def export_labeled_logs(output_source: Path, logs: List[Dict[str, Any]]) -> List[Dict[str, Any]]:
+    """Tulis log yang sudah punya ground_truth ke file labeled."""
+    labeled: List[Dict[str, Any]] = []
+    for raw_entry in logs:
+        if not isinstance(raw_entry, dict):
+            continue
+        entry = _normalize_retrieval_fields(dict(raw_entry))
+        if _has_ground_truth(entry):
+            labeled.append(entry)
+
+    logs_dir = output_source.parent
+    for out_path in (logs_dir / "eval_labeled.json", logs_dir / "eval_logs_labeled.json"):
+        with out_path.open("w", encoding="utf-8") as f:
+            json.dump(labeled, f, ensure_ascii=False, indent=2)
+            f.flush()
+
+    return labeled
+
+
+def sync_labeled_from_logs(all_logs: List[Dict[str, Any]]) -> List[Dict[str, Any]]:
+    """Sinkronkan eval_labeled.json & eval_logs_labeled.json."""
+    prepared_logs: List[Dict[str, Any]] = []
+    for raw_entry in all_logs:
+        if not isinstance(raw_entry, dict):
+            continue
+        prepared_logs.append(_normalize_retrieval_fields(dict(raw_entry)))
     try:
-        export_labeled_logs(EVAL_LOG_JSON, all_logs)  # type: ignore[arg-type]
+        return export_labeled_logs(EVAL_LOG_JSON, prepared_logs)
     except Exception as e:
         print(f"[EvalLog] Warning: gagal export labeled logs: {e}")
+        return []
+
+
+def prepare_eval_labeled_logs(
+    *,
+    log_path: Path | None = None,
+    auto_ground_truth: bool = True,
+    min_score: float = 0.0,
+    top_k: int = 5,
+    persist_source_updates: bool = True,
+) -> List[Dict[str, Any]]:
+    """
+    Bentuk eval_labeled.json dari eval_logs.json.
+
+    Jika ground_truth belum ada, bisa diisi otomatis dari retrieved_docs.
+    """
+    source_path = log_path or EVAL_LOG_JSON
+    if source_path == EVAL_LOG_JSON:
+        source_logs = _load_all_logs()
+    else:
+        try:
+            with source_path.open("r", encoding="utf-8") as f:
+                loaded = json.load(f)
+            source_logs = loaded if isinstance(loaded, list) else []
+        except Exception as e:
+            print(f"[EvalLog] Warning: gagal membaca source logs {source_path}: {e}")
+            return []
+
+    prepared_logs: List[Dict[str, Any]] = []
+    changed = False
+    for raw_entry in source_logs:
+        if not isinstance(raw_entry, dict):
+            continue
+        entry = _normalize_retrieval_fields(dict(raw_entry))
+        if auto_ground_truth and _bootstrap_ground_truth(entry, min_score=min_score, top_k=top_k):
+            changed = True
+        prepared_logs.append(entry)
+
+    if persist_source_updates and changed:
+        if source_path == EVAL_LOG_JSON:
+            _save_all_logs(prepared_logs)
+        else:
+            with source_path.open("w", encoding="utf-8") as f:
+                json.dump(prepared_logs, f, ensure_ascii=False, indent=2)
+                f.flush()
+
+    try:
+        export_labeled_logs(source_path, prepared_logs)
+    except Exception as e:
+        print(f"[EvalLog] Warning: gagal menulis labeled logs dari {source_path}: {e}")
+
+    return [entry for entry in prepared_logs if _has_ground_truth(entry)]
 
 
 def log_eval_event(query: str, result: dict, extra: dict | None = None) -> None:
@@ -185,4 +328,3 @@ def log_eval_event(query: str, result: dict, extra: dict | None = None) -> None:
 
     except Exception as e:  # logging tidak boleh menjatuhkan request utama
         print(f"[EvalLog] Failed to log event: {e}")
-

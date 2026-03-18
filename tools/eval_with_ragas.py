@@ -25,6 +25,8 @@ from langchain_openai import ChatOpenAI, OpenAIEmbeddings
 from openai import OpenAI
 import csv
 
+from eval_logging import EVAL_LOG_JSON, prepare_eval_labeled_logs
+
 
 def load_logs(path: Path) -> List[Dict[str, Any]]:
     if not path.exists():
@@ -34,6 +36,42 @@ def load_logs(path: Path) -> List[Dict[str, Any]]:
     if not isinstance(data, list):
         raise ValueError("Format eval_labeled.json harus berupa list objek JSON")
     return data
+
+
+def ensure_ragas_input(
+    input_path: Path,
+    *,
+    auto_ground_truth: bool,
+    ground_truth_min_score: float,
+    ground_truth_top_k: int,
+) -> Path:
+    """
+    Pastikan eval_with_ragas bisa langsung memakai eval_logs.json sebagai sumber.
+
+    Flow:
+    - baca logs/eval_logs.json
+    - bentuk logs/eval_labeled.json
+    - isi ground_truth otomatis dari retrieved_docs bila masih kosong
+    """
+    if input_path.exists() and input_path.name not in {"eval_labeled.json", "eval_logs_labeled.json"}:
+        return input_path
+
+    logs_dir = input_path.parent
+    source_log = logs_dir / "eval_logs.json"
+    source_log = source_log if source_log.exists() else EVAL_LOG_JSON
+
+    labeled_logs = prepare_eval_labeled_logs(
+        log_path=source_log,
+        auto_ground_truth=auto_ground_truth,
+        min_score=ground_truth_min_score,
+        top_k=ground_truth_top_k,
+        persist_source_updates=True,
+    )
+
+    if labeled_logs:
+        return logs_dir / "eval_labeled.json"
+
+    return input_path
 
 
 def _load_corpus_url_to_texts(data_dir: Path) -> Dict[str, List[str]]:
@@ -361,7 +399,24 @@ def main():
         default=int(os.getenv("RAGAS_MAX_CHUNKS_PER_URL", "2")),
         help="Maks jumlah chunk text yang diambil untuk satu URL",
     )
-
+    parser.add_argument(
+        "--auto-ground-truth",
+        action=argparse.BooleanOptionalAction,
+        default=True,
+        help="Isi ground_truth otomatis dari retrieved_docs bila belum ada",
+    )
+    parser.add_argument(
+        "--ground-truth-min-score",
+        type=float,
+        default=float(os.getenv("RAGAS_AUTO_GT_MIN_SCORE", "0.0")),
+        help="Threshold similarity score minimal saat auto ground_truth",
+    )
+    parser.add_argument(
+        "--ground-truth-top-k",
+        type=int,
+        default=int(os.getenv("RAGAS_AUTO_GT_TOP_K", "5")),
+        help="Jumlah maksimum retrieved_docs untuk ground_truth otomatis",
+    )
     args = parser.parse_args()
 
     # Selalu resolve path relatif terhadap project_root agar bisa dijalankan dari mana saja
@@ -376,6 +431,13 @@ def main():
     data_dir = Path(args.data_dir)
     if not data_dir.is_absolute():
         data_dir = project_root / data_dir
+
+    input_path = ensure_ragas_input(
+        input_path,
+        auto_ground_truth=args.auto_ground_truth,
+        ground_truth_min_score=args.ground_truth_min_score,
+        ground_truth_top_k=args.ground_truth_top_k,
+    )
 
     print(f"[INFO] Load logs dari: {input_path}")
     logs = load_logs(input_path)
@@ -658,4 +720,3 @@ def main():
 
 if __name__ == "__main__":
     main()
-

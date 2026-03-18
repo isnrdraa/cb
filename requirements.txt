@@ -16,6 +16,7 @@ google-generativeai
 # RAGAS evaluation
 datasets
 langchain-openai
+openai
 ragas
 
 # Preprocessing and document ingestion
