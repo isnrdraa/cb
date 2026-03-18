@@ -136,17 +136,17 @@ async function handleFiles(files) {
             const data = await res.json();
 
             if (res.ok) {
-                div.querySelector('.upload-item-status').textContent = '✓ Berhasil';
+                div.querySelector('.upload-item-status').textContent = 'Berhasil';
                 div.querySelector('.upload-item-status').className = 'upload-item-status success';
                 showToast(data.message, 'success');
                 startPolling();
             } else {
-                div.querySelector('.upload-item-status').textContent = '✗ ' + (data.error || 'Gagal');
+                div.querySelector('.upload-item-status').textContent = 'Gagal: ' + (data.error || 'Gagal');
                 div.querySelector('.upload-item-status').className = 'upload-item-status error';
                 showToast(data.error || 'Gagal upload', 'error');
             }
         } catch (e) {
-            div.querySelector('.upload-item-status').textContent = '✗ Error jaringan';
+            div.querySelector('.upload-item-status').textContent = 'Error jaringan';
             div.querySelector('.upload-item-status').className = 'upload-item-status error';
         }
 
@@ -181,7 +181,7 @@ async function triggerReingest() {
 
     const btn = document.getElementById('btn-reingest');
     btn.disabled = true;
-    btn.textContent = '⏳ Memproses...';
+    btn.textContent = 'Memproses...';
 
     try {
         const res = await fetch('/api/cache/rebuild', { method: 'POST' });
@@ -195,7 +195,7 @@ async function triggerReingest() {
     } catch (e) {
         showToast('Gagal menghubungi server', 'error');
     } finally {
-        btn.textContent = '🔄 Re-ingest Semua';
+        btn.textContent = 'Re-ingest Semua';
         btn.disabled = false;
     }
 }
@@ -251,13 +251,13 @@ function updateStatusBar(data) {
     pct.textContent = p + '%';
 
     if (data.running) {
-        icon.textContent = '⏳';
+        icon.textContent = '...';
         bar.className = 'doc-status-bar running';
     } else if (data.last_result === 'ok') {
-        icon.textContent = '✅';
+        icon.textContent = 'OK';
         bar.className = 'doc-status-bar success';
     } else if (data.last_result === 'error') {
-        icon.textContent = '❌';
+        icon.textContent = 'X';
         bar.className = 'doc-status-bar error';
     }
 }

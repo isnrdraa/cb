@@ -255,7 +255,7 @@ async function restartServer() {
     if (!confirm('Yakin ingin merestart server? Koneksi akan terputus sebentar.')) return;
 
     const btn = document.getElementById('btn-restart');
-    btn.textContent = '⏳ Merestart...';
+    btn.textContent = 'Merestart...';
     btn.disabled = true;
 
     try {
@@ -266,7 +266,7 @@ async function restartServer() {
             setTimeout(() => location.reload(), 3000);
         } else {
             showToast(data.error || 'Gagal restart server', 'error');
-            btn.textContent = '⟳ Restart Server';
+            btn.textContent = 'Restart Server';
             btn.disabled = false;
         }
     } catch (e) {
