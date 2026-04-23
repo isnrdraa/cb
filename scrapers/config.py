@@ -49,3 +49,9 @@ FTI_UNDUHAN = {
 FTI_BERITA = {
     "berita": "https://fti.uksw.edu/berita.html",
 }
+FTI_ADMISI = {
+    "tautan admisi": "https://admisi.uksw.edu/tautan.aspx",
+    "menu admisi": "https://admisi.uksw.edu/menudaftar.aspx",
+    "admisi": "https://admisi.uksw.edu/",
+    "admisi fti": "https://fti.uksw.edu/akademik/admisi.html",   
+}

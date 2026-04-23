@@ -132,10 +132,15 @@ def _bootstrap_ground_truth(
         scores = []
 
     ground_truth: List[str] = []
+    seen = set()
     for idx, raw_doc in enumerate(docs):
         doc_id = _normalize_doc_id(raw_doc)
         if doc_id is None:
             continue
+            
+        if doc_id in seen:
+            continue
+        seen.add(doc_id)
 
         score = None
         if idx < len(scores):

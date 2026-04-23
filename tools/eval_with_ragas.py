@@ -53,6 +53,21 @@ def ensure_ragas_input(
     - bentuk logs/eval_labeled.json
     - isi ground_truth otomatis dari retrieved_docs bila masih kosong
     """
+    # Jika input diarahkan langsung ke raw logs, tetap sinkronkan labeled logs
+    # agar eval_labeled.json dan eval_logs_labeled.json selalu konsisten.
+    if input_path.exists() and input_path.name == "eval_logs.json":
+        logs_dir = input_path.parent
+        labeled_logs = prepare_eval_labeled_logs(
+            log_path=input_path,
+            auto_ground_truth=auto_ground_truth,
+            min_score=ground_truth_min_score,
+            top_k=ground_truth_top_k,
+            persist_source_updates=True,
+        )
+        if labeled_logs:
+            return logs_dir / "eval_labeled.json"
+        return input_path
+
     if input_path.exists() and input_path.name not in {"eval_labeled.json", "eval_logs_labeled.json"}:
         return input_path
 
@@ -505,7 +520,7 @@ def main():
         metrics=metrics,
         llm=llm,
         embeddings=embeddings,
-        raise_exceptions=True,
+        raise_exceptions=False,
     )
 
     # result adalah EvaluationResult; ambil ringkasan skor rata-rata per metric

@@ -1,12 +1,12 @@
 {
   "provider": "openrouter",
-  "model": "google/gemma-3-12b-it",
+  "model": "google/gemma-3-27b-it",
   "temperature": 0.15,
-  "num_predict": 2048,
-  "num_ctx": 3584,
+  "num_predict": 512,
+  "num_ctx": 4096,
   "topk_retrieve": 25,
   "topk_rerank": 5,
-  "min_score": 0.2,
-  "max_context": 5500,
+  "min_score": 0.25,
+  "max_context": 5000,
   "semantic_weight": 0.7
 }

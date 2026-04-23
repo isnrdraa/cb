@@ -130,6 +130,75 @@
         "section": "glossary",
         "keywords": ["KBM", "Kelompok Bakat Minat", "LK"]
       }
+    },
+    {
+      "id": "glossary_role_dekan",
+      "title": "Peran Dekan",
+      "url": "internal://glossary/dekan",
+      "text": "Dekan adalah pimpinan fakultas yang bertanggung jawab atas pengelolaan akademik dan administratif fakultas.",
+      "metadata": {
+        "type": "glossary",
+        "section": "role",
+        "intent": "role_query",
+        "sub_intent": "dekan",
+        "keywords": ["dekan", "wakil dekan", "pimpinan fakultas"],
+        "strict_match": false
+      }
+    },
+    {
+      "id": "glossary_kaprodi",
+      "title": "Peran Kaprodi",
+      "url": "internal://glossary/kaprodi",
+      "text": "Kaprodi adalah ketua program studi yang bertanggung jawab atas penyelenggaraan pendidikan di tingkat program studi.",
+      "metadata": {
+        "type": "glossary",
+        "section": "role",
+        "intent": "role_query",
+        "sub_intent": "kaprodi",
+        "keywords": ["kaprodi", "ketua prodi", "kepala program studi"],
+        "strict_match": false
+      }
+    },
+
+    {
+      "id": "glossary_visi",
+      "title": "Visi",
+      "url": "internal://glossary/visi",
+      "text": "Visi adalah gambaran masa depan yang ingin dicapai oleh institusi dalam jangka panjang.",
+      "metadata": {
+        "type": "glossary",
+        "section": "visi",
+        "intent": "visi_query",
+        "keywords": ["visi"],
+        "strict_match": true
+      }
+    },
+    {
+      "id": "glossary_misi",
+      "title": "Misi",
+      "url": "internal://glossary/misi",
+      "text": "Misi adalah langkah-langkah strategis yang dilakukan untuk mencapai visi yang telah ditetapkan.",
+      "metadata": {
+        "type": "glossary",
+        "section": "misi",
+        "intent": "misi_query",
+        "keywords": ["misi"],
+        "strict_match": true
+      }
+    },
+
+    {
+      "id": "glossary_tujuan",
+      "title": "Tujuan Institusi",
+      "url": "internal://glossary/tujuan",
+      "text": "Tujuan institusi merupakan sasaran yang ingin dicapai sebagai turunan dari visi dan misi.",
+      "metadata": {
+        "type": "glossary",
+        "section": "tujuan",
+        "intent": "tujuan_query",
+        "keywords": ["tujuan", "sasaran", "target"],
+        "strict_match": false
+      }
     }
   ]
   

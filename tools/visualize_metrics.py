@@ -372,7 +372,7 @@ def create_ragas_doc_chart(doc_metrics: List[Dict[str, Any]], output_path: Path,
 
         ax.set_xlabel("Score (0–1)", fontsize=11, fontweight="bold")
         ax.set_title(
-            "Ragas Metrics per Document Chunk\n(top berdasarkan answer_relevancy)",
+            "Ragas Metrics by Document Chunk\n(top berdasarkan answer_relevancy)",
             fontsize=13,
             fontweight="bold",
             pad=16,
@@ -505,9 +505,9 @@ def create_ragas_eval_pie(eval_rows: List[Dict[str, Any]], output_path: Path) ->
 
         counts = [high, medium, low]
         labels = [
-            f"Tinggi (≥0.75): {high}",
-            f"Sedang (0.4–0.75): {medium}",
-            f"Rendah (<0.4): {low}",
+            f"High (≥0.75): {high}",
+            f"Medium (0.4–0.75): {medium}",
+            f"Low (<0.4): {low}",
         ]
 
         if sum(counts) == 0:
@@ -525,7 +525,7 @@ def create_ragas_eval_pie(eval_rows: List[Dict[str, Any]], output_path: Path) ->
             textprops={"fontsize": 10, "fontweight": "bold"},
         )
         ax.set_title(
-            "Distribusi Faithfulness per Query (ragas_eval_rows)",
+            "Faithfulness Distribution by Query (ragas_eval_rows)",
             fontsize=13,
             fontweight="bold",
         )
