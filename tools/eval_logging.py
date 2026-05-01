@@ -94,19 +94,32 @@ def _normalize_retrieval_fields(log_entry: Dict[str, Any]) -> Dict[str, Any]:
     if not isinstance(similarity_scores, list):
         similarity_scores = []
 
-    cleaned_docs: List[str] = []
-    cleaned_scores: List[float] = []
+    # Deduplikasi: simpan skor tertinggi untuk setiap doc_id unik
+    seen: Dict[str, float] = {}
+    ordered_docs: List[str] = []
 
     for idx, raw_doc in enumerate(retrieved_docs):
         doc_id = _normalize_doc_id(raw_doc)
         if doc_id is None:
             continue
-        cleaned_docs.append(doc_id)
+
+        score = 0.0
         if idx < len(similarity_scores):
             try:
-                cleaned_scores.append(float(similarity_scores[idx]))
+                score = float(similarity_scores[idx])
             except Exception:
-                pass
+                score = 0.0
+
+        if doc_id not in seen:
+            seen[doc_id] = score
+            ordered_docs.append(doc_id)
+        else:
+            # Simpan skor tertinggi
+            if score > seen[doc_id]:
+                seen[doc_id] = score
+
+    cleaned_docs = ordered_docs
+    cleaned_scores = [seen[doc_id] for doc_id in cleaned_docs]
 
     log_entry["retrieved_docs"] = cleaned_docs
     log_entry["similarity_scores"] = cleaned_scores
@@ -132,8 +145,8 @@ def _has_ground_truth(log_entry: Dict[str, Any]) -> bool:
 def _bootstrap_ground_truth(
     log_entry: Dict[str, Any],
     *,
-    min_score: float = 0.0,
-    top_k: int = 2,
+    min_score: float = 0.6,
+    top_k: int = 3,
 ) -> bool:
     if _has_ground_truth(log_entry):
         return False
@@ -159,8 +172,14 @@ def _bootstrap_ground_truth(
             except Exception:
                 score = None
 
-        if score is None or score >= min_score:
+        # Hanya masukkan dokumen dengan skor di atas threshold
+        # Jika tidak ada skor, skip (jangan asal masukkan)
+        if score is not None and score >= min_score:
             ground_truth.append(doc_id)
+        elif score is None and not scores:
+            # Fallback: jika tidak ada skor sama sekali, ambil top-k saja
+            ground_truth.append(doc_id)
+
         if top_k and len(ground_truth) >= top_k:
             break
 
@@ -248,8 +267,8 @@ def prepare_eval_labeled_logs(
     *,
     log_path: Path | None = None,
     auto_ground_truth: bool = True,
-    min_score: float = 0.0,
-    top_k: int = 2,
+    min_score: float = 0.6,
+    top_k: int = 3,
     persist_source_updates: bool = True,
 ) -> List[Dict[str, Any]]:
     """
@@ -338,7 +357,7 @@ def log_eval_event(query: str, result: dict, extra: dict | None = None) -> None:
         log = _normalize_retrieval_fields(log)
         log["ground_truth"] = _normalize_ground_truth(log.get("ground_truth") or [])
         if not _has_ground_truth(log):
-            _bootstrap_ground_truth(log, top_k=2)
+            _bootstrap_ground_truth(log, min_score=0.6, top_k=3)
         log["ground_truth"] = _normalize_ground_truth(log.get("ground_truth") or [])
 
         # Baca semua log lama, append yang baru, lalu simpan

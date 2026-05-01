@@ -93,8 +93,13 @@ def ensure_ragas_input(
 
 def _load_corpus_url_to_texts(data_dir: Path) -> Dict[str, List[str]]:
     """
-    Bangun mapping URL -> list teks chunk dari preprocessing/data/*chunks.json.
-    Ini membuat `retrieved_contexts` menjadi teks asli (bukan URL).
+    Bangun mapping identifier -> list teks chunk dari preprocessing/data/*chunks.json.
+    Ini membuat `retrieved_contexts` menjadi teks asli (bukan URL/id/title).
+
+    Identifier yang di-map:
+    - url (untuk fti_chunks, instagram_chunks)
+    - id (untuk document_chunks yang tidak punya url)
+    - title (untuk document_chunks — karena _safe_doc_id bisa return title)
     """
     url2texts: Dict[str, List[str]] = {}
     candidates = [
@@ -119,11 +124,30 @@ def _load_corpus_url_to_texts(data_dir: Path) -> Dict[str, List[str]]:
         for it in items:
             if not isinstance(it, dict):
                 continue
-            url = (it.get("url") or "").strip()
             text = (it.get("text") or "").strip()
-            if not url or not text:
+            if not text:
                 continue
-            url2texts.setdefault(url, []).append(text)
+
+            # Map berdasarkan url (fti_chunks, instagram_chunks)
+            url = (it.get("url") or "").strip()
+            if url:
+                url2texts.setdefault(url, []).append(text)
+
+            # Map berdasarkan id (document_chunks punya id tapi tidak url)
+            doc_id = (it.get("id") or "").strip()
+            if doc_id and doc_id != url:
+                url2texts.setdefault(doc_id, []).append(text)
+
+            # Map berdasarkan title (karena _safe_doc_id bisa fallback ke title)
+            title = (it.get("title") or "").strip()
+            if title and title != url and title != doc_id:
+                url2texts.setdefault(title, []).append(text)
+
+            # Map berdasarkan metadata.id jika ada
+            meta = it.get("metadata") or {}
+            meta_id = (meta.get("id") or "").strip() if isinstance(meta, dict) else ""
+            if meta_id and meta_id != url and meta_id != doc_id and meta_id != title:
+                url2texts.setdefault(meta_id, []).append(text)
 
     return url2texts
 
@@ -460,13 +484,13 @@ def main():
     parser.add_argument(
         "--ground-truth-min-score",
         type=float,
-        default=float(os.getenv("RAGAS_AUTO_GT_MIN_SCORE", "0.0")),
+        default=float(os.getenv("RAGAS_AUTO_GT_MIN_SCORE", "0.6")),
         help="Threshold similarity score minimal saat auto ground_truth",
     )
     parser.add_argument(
         "--ground-truth-top-k",
         type=int,
-        default=int(os.getenv("RAGAS_AUTO_GT_TOP_K", "5")),
+        default=int(os.getenv("RAGAS_AUTO_GT_TOP_K", "3")),
         help="Jumlah maksimum retrieved_docs untuk ground_truth otomatis",
     )
     args = parser.parse_args()
@@ -574,6 +598,11 @@ def main():
             "Biasanya ini berarti request judge diblokir provider atau model tersebut tidak diizinkan."
         )
 
+    # Ganti NaN dengan None agar JSON valid (NaN bukan valid JSON)
+    for key in list(metrics_dict.keys()):
+        if _is_nan_number(metrics_dict[key]):
+            metrics_dict[key] = None
+
     output_path.parent.mkdir(parents=True, exist_ok=True)
     with output_path.open("w", encoding="utf-8") as f:
         json.dump(metrics_dict, f, ensure_ascii=False, indent=2)
@@ -621,7 +650,12 @@ def main():
             answer = (log_item.get("response") or "").strip()
 
             # Contexts: coba pakai kolom df kalau ada, fallback ke empty
-            contexts = row.get("contexts") if hasattr(row, "get") else None
+            # RAGAS v0.4+ rename "contexts" → "retrieved_contexts" setelah evaluasi
+            contexts = None
+            for col_name in ("retrieved_contexts", "contexts"):
+                contexts = row.get(col_name) if hasattr(row, "get") else None
+                if contexts is not None:
+                    break
             if not contexts:
                 contexts = []
             if not isinstance(contexts, (list, tuple)):
@@ -630,22 +664,27 @@ def main():
             # Potong tiap context biar hanya excerpt, tidak kepanjangan
             context_excerpt = [str(c)[:300] for c in contexts]
 
+            def _safe_float(val):
+                """Convert to float, return None if NaN or invalid."""
+                try:
+                    f = float(val)
+                    return None if math.isnan(f) else f
+                except Exception:
+                    return None
+
             detail = {
                 "log_index": int(log_idx) if log_idx is not None else None,
                 "user_query": (question or "").strip(),
                 "answer": (answer or "").strip(),
                 "retrieved_context_excerpt": context_excerpt,
-                "faithfulness": float(row["faithfulness"]) if "faithfulness" in row else None,  # type: ignore[call-overload]
-                "answer_relevancy": float(row["answer_relevancy"]) if "answer_relevancy" in row else None,  # type: ignore[call-overload]
-                "context_precision": float(row["context_precision"]) if "context_precision" in row else None,  # type: ignore[call-overload]
+                "faithfulness": _safe_float(row["faithfulness"]) if "faithfulness" in row else None,  # type: ignore[call-overload]
+                "answer_relevancy": _safe_float(row["answer_relevancy"]) if "answer_relevancy" in row else None,  # type: ignore[call-overload]
+                "context_precision": _safe_float(row["context_precision"]) if "context_precision" in row else None,  # type: ignore[call-overload]
             }
 
             # context_recall opsional, tapi jika ada ikut disimpan
             if "context_recall" in getattr(row, "index", []):  # type: ignore[attr-defined]
-                try:
-                    detail["context_recall"] = float(row["context_recall"])  # type: ignore[call-overload]
-                except Exception:
-                    detail["context_recall"] = None
+                detail["context_recall"] = _safe_float(row.get("context_recall"))
 
             rows_detail.append(detail)
 

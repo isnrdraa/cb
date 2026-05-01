@@ -59,16 +59,18 @@ const providerModels = {
         { value: 'gemini-1.5-flash',        label: 'gemini-1.5-flash' },
         { value: 'gemini-1.5-pro',          label: 'gemini-1.5-pro' },
     ],
+    sumopod: [],  // Diisi dinamis via API
 };
 
 const ragasProviderModels = {
     'api-isnrdra': providerModels['api-isnrdra'],
+    sumopod: providerModels.sumopod,
     openrouter: providerModels.openrouter,
 };
 
 function getModelsForProvider(provider, isRagas = false) {
-    if (provider === 'api-isnrdra' && Array.isArray(dynamicProviderModels['api-isnrdra']) && dynamicProviderModels['api-isnrdra'].length > 0) {
-        return dynamicProviderModels['api-isnrdra'];
+    if ((provider === 'api-isnrdra' || provider === 'sumopod') && Array.isArray(dynamicProviderModels[provider]) && dynamicProviderModels[provider].length > 0) {
+        return dynamicProviderModels[provider];
     }
     return isRagas ? (ragasProviderModels[provider] || []) : (providerModels[provider] || []);
 }
@@ -151,22 +153,27 @@ document.addEventListener('DOMContentLoaded', () => {
     updateModelOptions(defaultSettings.provider, defaultSettings.model);
     updateRagasModelOptions(defaultSettings.ragas_provider, defaultSettings.ragas_model);
     loadProviderModels('api-isnrdra');
+    loadProviderModels('sumopod');
     loadCurrentConfig();
     loadStats();
 
     // Filter model list saat provider berubah
     document.getElementById('setting-provider').addEventListener('change', (e) => {
+        const provider = e.target.value;
         const currentModel = document.getElementById('setting-model').value;
-        updateModelOptions(e.target.value, currentModel);
+        loadProviderModels(provider);
+        updateModelOptions(provider, currentModel);
     });
     document.getElementById('setting-ragas-provider').addEventListener('change', (e) => {
+        const provider = e.target.value;
         const currentModel = document.getElementById('setting-ragas-model').value;
-        updateRagasModelOptions(e.target.value, currentModel);
+        loadProviderModels(provider);
+        updateRagasModelOptions(provider, currentModel);
     });
 });
 
 async function loadProviderModels(provider) {
-    if (provider !== 'api-isnrdra') return;
+    if (provider !== 'api-isnrdra' && provider !== 'sumopod') return;
 
     try {
         const res = await fetch(`/api/provider-models?provider=${encodeURIComponent(provider)}`);
