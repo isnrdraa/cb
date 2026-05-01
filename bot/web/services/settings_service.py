@@ -13,6 +13,8 @@ SETTINGS_FILE = Path(__file__).resolve().parents[1] / "settings.json"
 def get_current_model(cfg):
     if cfg.LLM_PROVIDER == "api-isnrdra":
         return cfg.API_ISNRDRA_MODEL
+    if cfg.LLM_PROVIDER == "sumopod":
+        return cfg.SUMOPOD_MODEL
     if cfg.LLM_PROVIDER == "openrouter":
         return cfg.OPENROUTER_MODEL
     if cfg.LLM_PROVIDER == "gemini":
@@ -23,6 +25,8 @@ def get_current_model(cfg):
 def get_current_model_safe(cfg):
     if cfg.LLM_PROVIDER == "api-isnrdra":
         return cfg.API_ISNRDRA_MODEL or "gpt-5.4"
+    if cfg.LLM_PROVIDER == "sumopod":
+        return cfg.SUMOPOD_MODEL or "deepseek-v4-flash"
     if cfg.LLM_PROVIDER == "openrouter":
         return cfg.OPENROUTER_MODEL or "google/gemini-2.5-flash-lite"
     if cfg.LLM_PROVIDER == "gemini":
@@ -33,6 +37,8 @@ def get_current_model_safe(cfg):
 def get_current_temperature(cfg):
     if cfg.LLM_PROVIDER == "api-isnrdra":
         return cfg.API_ISNRDRA_TEMPERATURE
+    if cfg.LLM_PROVIDER == "sumopod":
+        return cfg.SUMOPOD_TEMPERATURE
     if cfg.LLM_PROVIDER == "openrouter":
         return cfg.OPENROUTER_TEMPERATURE
     if cfg.LLM_PROVIDER == "gemini":
@@ -43,6 +49,8 @@ def get_current_temperature(cfg):
 def get_current_max_tokens(cfg):
     if cfg.LLM_PROVIDER == "api-isnrdra":
         return cfg.API_ISNRDRA_MAX_TOKENS
+    if cfg.LLM_PROVIDER == "sumopod":
+        return cfg.SUMOPOD_MAX_TOKENS
     if cfg.LLM_PROVIDER == "openrouter":
         return cfg.OPENROUTER_MAX_TOKENS
     if cfg.LLM_PROVIDER == "gemini":
@@ -59,6 +67,8 @@ def apply_settings(cfg, settings: dict) -> None:
     if "model" in settings:
         if provider == "api-isnrdra":
             cfg.API_ISNRDRA_MODEL = settings["model"]
+        elif provider == "sumopod":
+            cfg.SUMOPOD_MODEL = settings["model"]
         elif provider == "openrouter":
             cfg.OPENROUTER_MODEL = settings["model"]
         elif provider == "gemini":
@@ -70,6 +80,8 @@ def apply_settings(cfg, settings: dict) -> None:
         temperature = float(settings["temperature"])
         if provider == "api-isnrdra":
             cfg.API_ISNRDRA_TEMPERATURE = temperature
+        elif provider == "sumopod":
+            cfg.SUMOPOD_TEMPERATURE = temperature
         elif provider == "openrouter":
             cfg.OPENROUTER_TEMPERATURE = temperature
         elif provider == "gemini":
@@ -81,6 +93,8 @@ def apply_settings(cfg, settings: dict) -> None:
         max_tokens = int(settings["num_predict"])
         if provider == "api-isnrdra":
             cfg.API_ISNRDRA_MAX_TOKENS = max_tokens
+        elif provider == "sumopod":
+            cfg.SUMOPOD_MAX_TOKENS = max_tokens
         elif provider == "openrouter":
             cfg.OPENROUTER_MAX_TOKENS = max_tokens
         elif provider == "gemini":

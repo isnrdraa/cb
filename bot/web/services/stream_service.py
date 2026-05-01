@@ -106,6 +106,47 @@ def _stream_api_isnrdra(req_lib, cfg, prompt: str, history_for_llm):
             yield text
 
 
+def _stream_sumopod(req_lib, cfg, prompt: str, history_for_llm):
+    headers = {
+        "Authorization": f"Bearer {cfg.SUMOPOD_API_KEY}",
+        "Content-Type": "application/json",
+    }
+    payload = {
+        "model": cfg.SUMOPOD_MODEL,
+        "messages": _build_openrouter_messages(cfg, history_for_llm, prompt),
+        "temperature": cfg.SUMOPOD_TEMPERATURE,
+        "max_tokens": cfg.SUMOPOD_MAX_TOKENS,
+        "stream": True,
+    }
+    response = req_lib.post(
+        cfg.SUMOPOD_API_URL,
+        headers=headers,
+        json=payload,
+        stream=True,
+        timeout=60,
+    )
+    response.raise_for_status()
+    for line in response.iter_lines():
+        if not line:
+            continue
+        line_text = line.decode("utf-8")
+        if not line_text.startswith("data: "):
+            continue
+        data_str = line_text[6:]
+        if data_str.strip() == "[DONE]":
+            break
+        try:
+            chunk = json.loads(data_str)
+        except json.JSONDecodeError:
+            continue
+        choices = chunk.get("choices") or []
+        if not choices:
+            continue
+        text = choices[0].get("delta", {}).get("content", "")
+        if text:
+            yield text
+
+
 def _stream_gemini(cfg, prompt: str):
     import google.generativeai as genai
 
@@ -236,6 +277,8 @@ def register_stream_route(app, request, jsonify, Response, rag, cfg, conv, is_ra
 
                 if cfg.LLM_PROVIDER == "api-isnrdra":
                     chunks = _stream_api_isnrdra(req_lib, cfg, prompt, history_for_llm)
+                elif cfg.LLM_PROVIDER == "sumopod":
+                    chunks = _stream_sumopod(req_lib, cfg, prompt, history_for_llm)
                 elif cfg.LLM_PROVIDER == "openrouter":
                     chunks = _stream_openrouter(req_lib, cfg, prompt, history_for_llm)
                 elif cfg.LLM_PROVIDER == "gemini":

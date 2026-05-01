@@ -40,16 +40,24 @@ def _format_model_label(item: dict, model_id: str) -> str:
 
 def fetch_provider_models(cfg, provider: str) -> dict:
     provider = (provider or "").strip().lower()
-    if provider != "api-isnrdra":
+    if provider not in ("api-isnrdra", "sumopod"):
         raise RuntimeError(f"Provider model list belum didukung: {provider}")
 
-    api_key = (getattr(cfg, "API_ISNRDRA_API_KEY", "") or "").strip() or (os.getenv("API_ISNRDRA_API_KEY") or "").strip()
-    if not api_key:
-        raise RuntimeError("API_ISNRDRA_API_KEY belum diset")
+    if provider == "sumopod":
+        api_key = (getattr(cfg, "SUMOPOD_API_KEY", "") or "").strip() or (os.getenv("SUMOPOD_API_KEY") or "").strip()
+        if not api_key:
+            raise RuntimeError("SUMOPOD_API_KEY belum diset")
+        base_url = _normalize_openai_base_url(
+            (getattr(cfg, "SUMOPOD_BASE_URL", "") or os.getenv("SUMOPOD_BASE_URL") or "https://ai.sumopod.com").strip()
+        )
+    else:
+        api_key = (getattr(cfg, "API_ISNRDRA_API_KEY", "") or "").strip() or (os.getenv("API_ISNRDRA_API_KEY") or "").strip()
+        if not api_key:
+            raise RuntimeError("API_ISNRDRA_API_KEY belum diset")
+        base_url = _normalize_openai_base_url(
+            (getattr(cfg, "API_ISNRDRA_BASE_URL", "") or os.getenv("API_ISNRDRA_BASE_URL") or "").strip()
+        )
 
-    base_url = _normalize_openai_base_url(
-        (getattr(cfg, "API_ISNRDRA_BASE_URL", "") or os.getenv("API_ISNRDRA_BASE_URL") or "").strip()
-    )
     models_url = f"{base_url}/models"
     response = requests.get(
         models_url,

@@ -314,6 +314,10 @@ def _make_ragas_judge_llm(provider: str, model: str):
         api_key = (os.getenv("API_ISNRDRA_API_KEY") or "").strip()
         base_url = (os.getenv("API_ISNRDRA_BASE_URL") or "https://api.isnrdra.dev").strip().rstrip("/")
         default_headers = {}
+    elif provider == "sumopod":
+        api_key = (os.getenv("SUMOPOD_API_KEY") or "").strip()
+        base_url = (os.getenv("SUMOPOD_BASE_URL") or "https://ai.sumopod.com").strip().rstrip("/")
+        default_headers = {}
     elif provider == "openrouter":
         api_key = (os.getenv("OPENROUTER_API_KEY") or "").strip() or (os.getenv("OPENAI_API_KEY") or "").strip()
         base_url = (os.getenv("OPENROUTER_BASE_URL") or "").strip() or "https://openrouter.ai/api/v1"
@@ -421,7 +425,7 @@ def main():
         "--provider",
         type=str,
         default=os.getenv("RAGAS_PROVIDER", "api-isnrdra"),
-        help="Provider judge RAGAS. Saat ini mendukung api-isnrdra atau openrouter.",
+        help="Provider judge RAGAS. Mendukung api-isnrdra, sumopod, atau openrouter.",
     )
     parser.add_argument(
         "--judge-model",

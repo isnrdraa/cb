@@ -69,6 +69,14 @@ API_ISNRDRA_TEMPERATURE = float(os.getenv("API_ISNRDRA_TEMPERATURE", "0.15"))
 API_ISNRDRA_MAX_TOKENS = int(os.getenv("API_ISNRDRA_MAX_TOKENS", "2048"))
 API_ISNRDRA_REASONING_EFFORT = os.getenv("API_ISNRDRA_REASONING_EFFORT", "medium").strip().lower()
 
+# SumoPod
+SUMOPOD_API_KEY = os.getenv("SUMOPOD_API_KEY", "").strip()
+SUMOPOD_BASE_URL = os.getenv("SUMOPOD_BASE_URL", "https://ai.sumopod.com").rstrip("/")
+SUMOPOD_API_URL = f"{SUMOPOD_BASE_URL}/v1/chat/completions"
+SUMOPOD_MODEL = os.getenv("SUMOPOD_MODEL", "deepseek-v4-flash")
+SUMOPOD_TEMPERATURE = float(os.getenv("SUMOPOD_TEMPERATURE", "0.2"))
+SUMOPOD_MAX_TOKENS = int(os.getenv("SUMOPOD_MAX_TOKENS", "2048"))
+
 # RAGAS
 RAGAS_PROVIDER = os.getenv("RAGAS_PROVIDER", "api-isnrdra").strip().lower()
 RAGAS_JUDGE_MODEL = os.getenv("RAGAS_JUDGE_MODEL", API_ISNRDRA_MODEL).strip()
@@ -170,11 +178,17 @@ def validate_config() -> bool:
     if LLM_PROVIDER == "api-isnrdra" and not API_ISNRDRA_API_KEY:
         errors.append("LLM_PROVIDER=api-isnrdra tapi API_ISNRDRA_API_KEY tidak diset")
 
+    if LLM_PROVIDER == "sumopod" and not SUMOPOD_API_KEY:
+        errors.append("LLM_PROVIDER=sumopod tapi SUMOPOD_API_KEY tidak diset")
+
     if RAGAS_PROVIDER == "api-isnrdra" and not API_ISNRDRA_API_KEY:
         errors.append("RAGAS_PROVIDER=api-isnrdra tapi API_ISNRDRA_API_KEY tidak diset")
 
     if RAGAS_PROVIDER == "openrouter" and not OPENROUTER_API_KEY:
         errors.append("RAGAS_PROVIDER=openrouter tapi OPENROUTER_API_KEY tidak diset")
+
+    if RAGAS_PROVIDER == "sumopod" and not SUMOPOD_API_KEY:
+        errors.append("RAGAS_PROVIDER=sumopod tapi SUMOPOD_API_KEY tidak diset")
     
     if EMBED_PROVIDER == "openrouter" and not OPENROUTER_API_KEY:
         errors.append("EMBED_PROVIDER=openrouter tapi OPENROUTER_API_KEY tidak diset")
@@ -213,6 +227,10 @@ def print_config() -> None:
         print(f"  Model: {API_ISNRDRA_MODEL}")
         print(f"  API URL: {API_ISNRDRA_API_URL}")
         print(f"  API Key Set: {'yes' if API_ISNRDRA_API_KEY else 'no'}")
+    elif LLM_PROVIDER == "sumopod":
+        print(f"  Model: {SUMOPOD_MODEL}")
+        print(f"  API URL: {SUMOPOD_API_URL}")
+        print(f"  API Key Set: {'yes' if SUMOPOD_API_KEY else 'no'}")
     else:
         print(f"  Model: {OPENROUTER_MODEL}")
         print(f"  API Key Set: {'yes' if OPENROUTER_API_KEY else 'no'}")

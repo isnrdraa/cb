@@ -158,6 +158,51 @@ def call_api_isnrdra(prompt: str, conversation_history: Optional[List[Dict]] = N
         raise RuntimeError(f"api-isnrdra API failed: {e}")
 
 
+def call_sumopod(prompt: str, conversation_history: Optional[List[Dict]] = None) -> str:
+    import requests
+
+    if not cfg.SUMOPOD_API_KEY:
+        raise RuntimeError("SUMOPOD_API_KEY not set")
+
+    headers = {
+        "Authorization": f"Bearer {cfg.SUMOPOD_API_KEY}",
+        "Content-Type": "application/json",
+    }
+
+    messages = [{"role": "system", "content": cfg.SYSTEM_PROMPT}]
+    if conversation_history:
+        for msg in conversation_history:
+            messages.append({
+                "role": msg["role"],
+                "content": msg["content"]
+            })
+    messages.append({"role": "user", "content": prompt})
+
+    payload = {
+        "model": cfg.SUMOPOD_MODEL,
+        "messages": messages,
+        "temperature": cfg.SUMOPOD_TEMPERATURE,
+        "max_tokens": cfg.SUMOPOD_MAX_TOKENS,
+    }
+
+    try:
+        response = requests.post(
+            cfg.SUMOPOD_API_URL,
+            headers=headers,
+            json=payload,
+            timeout=60
+        )
+        response.raise_for_status()
+
+        data = response.json()
+        if "choices" in data and len(data["choices"]) > 0:
+            return data["choices"][0]["message"]["content"].strip()
+        raise RuntimeError(f"Unexpected SumoPod response: {data}")
+    except requests.exceptions.RequestException as e:
+        logger.error(f"SumoPod API error: {e}")
+        raise RuntimeError(f"SumoPod API failed: {e}")
+
+
 def call_llm(prompt: str, conversation_history: Optional[List[Dict]] = None) -> str:
     start = time.time()
     try:
@@ -165,6 +210,8 @@ def call_llm(prompt: str, conversation_history: Optional[List[Dict]] = None) -> 
             result = call_gemini(prompt)
         elif cfg.LLM_PROVIDER == "api-isnrdra":
             result = call_api_isnrdra(prompt, conversation_history)
+        elif cfg.LLM_PROVIDER == "sumopod":
+            result = call_sumopod(prompt, conversation_history)
         elif cfg.LLM_PROVIDER == "openrouter":
             result = call_openrouter(prompt, conversation_history)
         else:
