@@ -1,11 +1,15 @@
 // Settings Script
 
 const defaultSettings = {
-    provider: 'api-isnrdra',
-    model: 'gpt-5.4',
-    ragas_provider: 'api-isnrdra',
-    ragas_model: 'gpt-5.4',
-    temperature: 0.15,
+    provider: 'sumopod',
+    model: 'deepseek-v4-flash',
+    ragas_provider: 'sumopod',
+    ragas_model: 'deepseek-v4-flash',
+    embed_provider: 'sumopod',
+    embed_model: 'text-embedding-3-small',
+    ragas_embed_provider: 'sumopod',
+    ragas_embed_model: 'text-embedding-3-small',
+    temperature: 0.2,
     num_predict: 2048,
     num_ctx: 3584,
     topk_retrieve: 25,
@@ -68,6 +72,21 @@ const ragasProviderModels = {
     openrouter: providerModels.openrouter,
 };
 
+const embedModels = {
+    sumopod: [
+        { value: 'text-embedding-3-small', label: 'text-embedding-3-small' },
+        { value: 'text-embedding-3-large', label: 'text-embedding-3-large' },
+    ],
+    local: [
+        { value: 'intfloat/multilingual-e5-small', label: 'multilingual-e5-small' },
+        { value: 'intfloat/multilingual-e5-large', label: 'multilingual-e5-large' },
+    ],
+    openrouter: [
+        { value: 'text-embedding-3-small', label: 'text-embedding-3-small' },
+        { value: 'text-embedding-3-large', label: 'text-embedding-3-large' },
+    ],
+};
+
 function getModelsForProvider(provider, isRagas = false) {
     if ((provider === 'api-isnrdra' || provider === 'sumopod') && Array.isArray(dynamicProviderModels[provider]) && dynamicProviderModels[provider].length > 0) {
         return dynamicProviderModels[provider];
@@ -78,6 +97,32 @@ function getModelsForProvider(provider, isRagas = false) {
 function getDefaultRagasModel(provider) {
     const models = getModelsForProvider(provider, true);
     return models.length > 0 ? models[0].value : '';
+}
+
+function updateEmbedModelOptions(selectId, provider, selectedModel) {
+    const el = document.getElementById(selectId);
+    if (!el) return;
+
+    const models = embedModels[provider] || [];
+    el.innerHTML = '';
+
+    models.forEach(m => {
+        const opt = document.createElement('option');
+        opt.value = m.value;
+        opt.textContent = m.label;
+        el.appendChild(opt);
+    });
+
+    if (selectedModel) {
+        let found = Array.from(el.options).some(o => o.value === selectedModel);
+        if (!found && selectedModel) {
+            const opt = document.createElement('option');
+            opt.value = selectedModel;
+            opt.textContent = selectedModel + ' (custom)';
+            el.appendChild(opt);
+        }
+        el.value = selectedModel;
+    }
 }
 
 function updateModelOptions(provider, selectedModel) {
@@ -152,6 +197,8 @@ document.addEventListener('DOMContentLoaded', () => {
     setupSliders();
     updateModelOptions(defaultSettings.provider, defaultSettings.model);
     updateRagasModelOptions(defaultSettings.ragas_provider, defaultSettings.ragas_model);
+    updateEmbedModelOptions('setting-embed-model', defaultSettings.embed_provider, defaultSettings.embed_model);
+    updateEmbedModelOptions('setting-ragas-embed-model', defaultSettings.ragas_embed_provider, defaultSettings.ragas_embed_model);
     loadProviderModels('api-isnrdra');
     loadProviderModels('sumopod');
     loadCurrentConfig();
@@ -169,6 +216,14 @@ document.addEventListener('DOMContentLoaded', () => {
         const currentModel = document.getElementById('setting-ragas-model').value;
         loadProviderModels(provider);
         updateRagasModelOptions(provider, currentModel);
+    });
+    document.getElementById('setting-embed-provider').addEventListener('change', (e) => {
+        const provider = e.target.value;
+        updateEmbedModelOptions('setting-embed-model', provider, embedModels[provider]?.[0]?.value || '');
+    });
+    document.getElementById('setting-ragas-embed-provider').addEventListener('change', (e) => {
+        const provider = e.target.value;
+        updateEmbedModelOptions('setting-ragas-embed-model', provider, embedModels[provider]?.[0]?.value || '');
     });
 });
 
@@ -246,11 +301,18 @@ async function loadCurrentConfig() {
             updateRagasModelOptions(merged.ragas_provider, merged.ragas_model);
         }
 
-        if (merged.ragas_embed_provider !== undefined) {
-            document.getElementById('setting-ragas-embed-provider').textContent = merged.ragas_embed_provider;
+        // Embed provider
+        const embedProviderEl = document.getElementById('setting-embed-provider');
+        if (embedProviderEl && merged.embed_provider) {
+            embedProviderEl.value = merged.embed_provider;
+            updateEmbedModelOptions('setting-embed-model', merged.embed_provider, merged.embed_model);
         }
-        if (merged.ragas_embed_model !== undefined) {
-            document.getElementById('setting-ragas-embed-model').textContent = merged.ragas_embed_model;
+
+        // RAGAS embed provider
+        const ragasEmbedProviderEl = document.getElementById('setting-ragas-embed-provider');
+        if (ragasEmbedProviderEl && merged.ragas_embed_provider) {
+            ragasEmbedProviderEl.value = merged.ragas_embed_provider;
+            updateEmbedModelOptions('setting-ragas-embed-model', merged.ragas_embed_provider, merged.ragas_embed_model);
         }
 
         // Sliders
@@ -296,8 +358,12 @@ function getFormValues() {
     return {
         provider: document.getElementById('setting-provider').value,
         model: document.getElementById('setting-model').value,
+        embed_provider: document.getElementById('setting-embed-provider').value,
+        embed_model: document.getElementById('setting-embed-model').value,
         ragas_provider: document.getElementById('setting-ragas-provider').value,
         ragas_model: document.getElementById('setting-ragas-model').value,
+        ragas_embed_provider: document.getElementById('setting-ragas-embed-provider').value,
+        ragas_embed_model: document.getElementById('setting-ragas-embed-model').value,
         temperature: parseFloat(document.getElementById('setting-temperature').value),
         num_predict: parseInt(document.getElementById('setting-max-tokens').value),
         num_ctx: parseInt(document.getElementById('setting-ctx').value),
@@ -344,8 +410,10 @@ function resetAllSettings() {
     updateModelOptions(s.provider, s.model);
     document.getElementById('setting-ragas-provider').value = s.ragas_provider;
     updateRagasModelOptions(s.ragas_provider, s.ragas_model);
-    document.getElementById('setting-ragas-embed-provider').textContent = 'local';
-    document.getElementById('setting-ragas-embed-model').textContent = 'intfloat/multilingual-e5-small';
+    document.getElementById('setting-embed-provider').value = s.embed_provider;
+    updateEmbedModelOptions('setting-embed-model', s.embed_provider, s.embed_model);
+    document.getElementById('setting-ragas-embed-provider').value = s.ragas_embed_provider;
+    updateEmbedModelOptions('setting-ragas-embed-model', s.ragas_embed_provider, s.ragas_embed_model);
 
     setSlider('setting-temperature', 'temp-val', s.temperature);
     setSlider('setting-max-tokens', 'tokens-val', s.num_predict);

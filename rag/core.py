@@ -45,8 +45,8 @@ def build_index(force_rebuild: bool = False):
 
         texts = [d["text"] for d in new_corpus]
 
-        if cfg.EMBED_PROVIDER == "openrouter":
-            model_name = cfg.EMBED_MODEL
+        if cfg.EMBED_PROVIDER in ("openrouter", "sumopod"):
+            model_name = cfg.SUMOPOD_EMBED_MODEL if cfg.EMBED_PROVIDER == "sumopod" else cfg.EMBED_MODEL
             data_hash = emb.compute_data_hash(texts, model_name)
 
             # Try loading from cache first
@@ -65,11 +65,14 @@ def build_index(force_rebuild: bool = False):
                     return
 
             # Cache miss or force rebuild — call API
-            logger.info(f"Using OpenRouter embeddings: {model_name}")
-            logger.info("Creating embeddings via OpenRouter API...")
+            logger.info(f"Using {cfg.EMBED_PROVIDER} embeddings: {model_name}")
+            logger.info(f"Creating embeddings via {cfg.EMBED_PROVIDER} API...")
             start = time.time()
 
-            embeddings = emb.get_openrouter_embeddings(texts, batch_size=50)
+            if cfg.EMBED_PROVIDER == "sumopod":
+                embeddings = emb.get_sumopod_embeddings(texts, batch_size=50)
+            else:
+                embeddings = emb.get_openrouter_embeddings(texts, batch_size=50)
 
             if embeddings.ndim == 1:
                 embeddings = embeddings.reshape(1, -1)

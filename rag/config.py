@@ -25,9 +25,10 @@ DOCUMENT_CHUNKS_JSON = DOCUMENT_CHUNKS
 GLOSSARY_CHUNKS_JSON = GLOSSARY_CHUNKS
 
 # Embedding
-EMBED_PROVIDER = os.getenv("EMBED_PROVIDER", "local").lower()  # local or openrouter
-EMBED_MODEL = os.getenv("EMBED_MODEL", "intfloat/multilingual-e5-large")
-LOCAL_EMBED_MODEL = resolve_embed_model(PROJECT_ROOT, EMBED_MODEL)
+EMBED_PROVIDER = os.getenv("EMBED_PROVIDER", "sumopod").lower()  # sumopod, local, or openrouter
+EMBED_MODEL = os.getenv("EMBED_MODEL", "text-embedding-3-small")
+LOCAL_EMBED_MODEL = resolve_embed_model(PROJECT_ROOT, os.getenv("LOCAL_EMBED_MODEL", "intfloat/multilingual-e5-small"))
+SUMOPOD_EMBED_MODEL = os.getenv("SUMOPOD_EMBED_MODEL", "text-embedding-3-small")
 
 # LLM
 LLM_PROVIDER = os.getenv("LLM_PROVIDER", "ollama").lower()
@@ -73,6 +74,7 @@ API_ISNRDRA_REASONING_EFFORT = os.getenv("API_ISNRDRA_REASONING_EFFORT", "medium
 SUMOPOD_API_KEY = os.getenv("SUMOPOD_API_KEY", "").strip()
 SUMOPOD_BASE_URL = os.getenv("SUMOPOD_BASE_URL", "https://ai.sumopod.com").rstrip("/")
 SUMOPOD_API_URL = f"{SUMOPOD_BASE_URL}/v1/chat/completions"
+SUMOPOD_EMBEDDINGS_URL = f"{SUMOPOD_BASE_URL}/v1/embeddings"
 SUMOPOD_MODEL = os.getenv("SUMOPOD_MODEL", "deepseek-v4-flash")
 SUMOPOD_TEMPERATURE = float(os.getenv("SUMOPOD_TEMPERATURE", "0.2"))
 SUMOPOD_MAX_TOKENS = int(os.getenv("SUMOPOD_MAX_TOKENS", "2048"))
@@ -80,8 +82,8 @@ SUMOPOD_MAX_TOKENS = int(os.getenv("SUMOPOD_MAX_TOKENS", "2048"))
 # RAGAS
 RAGAS_PROVIDER = os.getenv("RAGAS_PROVIDER", "api-isnrdra").strip().lower()
 RAGAS_JUDGE_MODEL = os.getenv("RAGAS_JUDGE_MODEL", API_ISNRDRA_MODEL).strip()
-RAGAS_EMBED_PROVIDER = os.getenv("RAGAS_EMBED_PROVIDER", "local").strip().lower()
-RAGAS_EMBED_MODEL = os.getenv("RAGAS_EMBED_MODEL", "intfloat/multilingual-e5-small").strip()
+RAGAS_EMBED_PROVIDER = os.getenv("RAGAS_EMBED_PROVIDER", "sumopod").strip().lower()
+RAGAS_EMBED_MODEL = os.getenv("RAGAS_EMBED_MODEL", "text-embedding-3-small").strip()
 
 # Retrieval
 TOPK_RETRIEVE = int(os.getenv("TOPK_RETRIEVE", "30"))
@@ -192,6 +194,9 @@ def validate_config() -> bool:
     
     if EMBED_PROVIDER == "openrouter" and not OPENROUTER_API_KEY:
         errors.append("EMBED_PROVIDER=openrouter tapi OPENROUTER_API_KEY tidak diset")
+
+    if EMBED_PROVIDER == "sumopod" and not SUMOPOD_API_KEY:
+        errors.append("EMBED_PROVIDER=sumopod tapi SUMOPOD_API_KEY tidak diset")
     
     if abs(SEMANTIC_WEIGHT + LEXICAL_WEIGHT - 1.0) > 0.01:
         errors.append(f"SEMANTIC_WEIGHT + LEXICAL_WEIGHT harus = 1.0")

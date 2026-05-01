@@ -331,6 +331,47 @@ class LocalSentenceTransformerEmbeddings:
         return self._model.encode(texts, normalize_embeddings=True).tolist()
 
 
+class SumoPodEmbeddings:
+    """Embedding wrapper untuk SumoPod API (OpenAI-compatible)."""
+
+    def __init__(self, model_name: str, api_key: str, base_url: str = "https://ai.sumopod.com"):
+        import requests as _requests
+        self._requests = _requests
+        self.model_name = model_name
+        self._api_key = api_key
+        self._url = f"{base_url.rstrip('/')}/v1/embeddings"
+
+    def _embed(self, texts: List[str]) -> List[List[float]]:
+        headers = {
+            "Authorization": f"Bearer {self._api_key}",
+            "Content-Type": "application/json",
+        }
+        payload = {
+            "model": self.model_name,
+            "input": texts,
+            "encoding_format": "float",
+        }
+        response = self._requests.post(self._url, headers=headers, json=payload, timeout=60)
+        response.raise_for_status()
+        data = response.json()
+        if "data" in data:
+            sorted_data = sorted(data["data"], key=lambda x: x["index"])
+            return [item["embedding"] for item in sorted_data]
+        raise RuntimeError(f"Unexpected SumoPod embedding response: {data}")
+
+    def embed_query(self, text: str) -> List[float]:
+        results = self._embed([text])
+        return results[0]
+
+    def embed_documents(self, texts: List[str]) -> List[List[float]]:
+        # Batch in chunks of 50
+        all_embeddings = []
+        for i in range(0, len(texts), 50):
+            batch = texts[i:i + 50]
+            all_embeddings.extend(self._embed(batch))
+        return all_embeddings
+
+
 def _make_ragas_judge_llm(provider: str, model: str):
     provider = (provider or "api-isnrdra").strip().lower()
 
@@ -534,19 +575,45 @@ def main():
     )
     print(f"[INFO] Dataset size: {len(dataset)}")
 
-    # LLM judge via provider terpilih, embedding selalu lokal.
+    # LLM judge via provider terpilih
     llm = _make_ragas_judge_llm(args.provider, args.judge_model)
     _preflight_ragas_judge(llm, args.provider, args.judge_model)
-    embeddings = LocalSentenceTransformerEmbeddings(args.embed_model)
+
+    # Embedding: sumopod (default) atau local (fallback)
+    embed_provider = (os.getenv("RAGAS_EMBED_PROVIDER") or "sumopod").strip().lower()
+    if embed_provider == "sumopod":
+        sumopod_key = (os.getenv("SUMOPOD_API_KEY") or "").strip()
+        sumopod_base = (os.getenv("SUMOPOD_BASE_URL") or "https://ai.sumopod.com").strip()
+        if sumopod_key:
+            print(f"[INFO] RAGAS embedding: SumoPod ({args.embed_model})")
+            embeddings = SumoPodEmbeddings(args.embed_model, sumopod_key, sumopod_base)
+        else:
+            print("[WARN] SUMOPOD_API_KEY tidak diset, fallback ke local embedding")
+            embeddings = LocalSentenceTransformerEmbeddings(args.embed_model)
+    else:
+        print(f"[INFO] RAGAS embedding: Local ({args.embed_model})")
+        embeddings = LocalSentenceTransformerEmbeddings(args.embed_model)
 
     # Preflight: cek embedding model valid (biar error-nya jelas di awal)
     try:
         _ = embeddings.embed_query("tes")
     except Exception as e:
-        raise RuntimeError(
-            f"Gagal membuat embedding dengan model '{args.embed_model}'. "
-            f"Set `RAGAS_EMBED_MODEL` ke model lokal SentenceTransformer yang valid. Detail: {e}"
-        )
+        # Fallback ke local jika sumopod gagal
+        if embed_provider == "sumopod":
+            print(f"[WARN] SumoPod embedding gagal ({e}), fallback ke local")
+            local_model = os.getenv("LOCAL_EMBED_MODEL", "intfloat/multilingual-e5-small")
+            embeddings = LocalSentenceTransformerEmbeddings(local_model)
+            try:
+                _ = embeddings.embed_query("tes")
+            except Exception as e2:
+                raise RuntimeError(
+                    f"Gagal membuat embedding lokal dengan model '{local_model}'. Detail: {e2}"
+                )
+        else:
+            raise RuntimeError(
+                f"Gagal membuat embedding dengan model '{args.embed_model}'. "
+                f"Set `RAGAS_EMBED_MODEL` ke model yang valid. Detail: {e}"
+            )
 
     # Turunkan strictness answer_relevancy agar tidak meminta n=3 generations (lebih stabil di OpenRouter)
     try:

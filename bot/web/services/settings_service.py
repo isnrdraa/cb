@@ -125,11 +125,28 @@ def apply_settings(cfg, settings: dict) -> None:
         cfg.RAGAS_JUDGE_MODEL = settings["ragas_model"]
         os.environ["RAGAS_JUDGE_MODEL"] = cfg.RAGAS_JUDGE_MODEL
 
-    # RAGAS embeddings sengaja dipaksa local agar tidak tergantung kredit cloud.
-    cfg.RAGAS_EMBED_PROVIDER = "local"
-    cfg.RAGAS_EMBED_MODEL = cfg.LOCAL_EMBED_MODEL
-    os.environ["RAGAS_EMBED_PROVIDER"] = cfg.RAGAS_EMBED_PROVIDER
-    os.environ["RAGAS_EMBED_MODEL"] = cfg.RAGAS_EMBED_MODEL
+    # Embedding provider untuk chatbot
+    if "embed_provider" in settings:
+        cfg.EMBED_PROVIDER = settings["embed_provider"].strip().lower()
+        os.environ["EMBED_PROVIDER"] = cfg.EMBED_PROVIDER
+
+    if "embed_model" in settings:
+        embed_model = settings["embed_model"].strip()
+        if cfg.EMBED_PROVIDER == "sumopod":
+            cfg.SUMOPOD_EMBED_MODEL = embed_model
+            os.environ["SUMOPOD_EMBED_MODEL"] = embed_model
+        else:
+            cfg.EMBED_MODEL = embed_model
+            os.environ["EMBED_MODEL"] = embed_model
+
+    # RAGAS embedding provider (bisa sumopod atau local)
+    if "ragas_embed_provider" in settings:
+        cfg.RAGAS_EMBED_PROVIDER = settings["ragas_embed_provider"].strip().lower()
+        os.environ["RAGAS_EMBED_PROVIDER"] = cfg.RAGAS_EMBED_PROVIDER
+
+    if "ragas_embed_model" in settings:
+        cfg.RAGAS_EMBED_MODEL = settings["ragas_embed_model"].strip()
+        os.environ["RAGAS_EMBED_MODEL"] = cfg.RAGAS_EMBED_MODEL
 
     if rag.QUERY_CACHE is not None:
         rag.QUERY_CACHE.clear()

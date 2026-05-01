@@ -1,7 +1,7 @@
 {
-  "provider": "api-isnrdra",
-  "model": "gpt-5.4",
-  "temperature": 0.15,
+  "provider": "sumopod",
+  "model": "nvidia/nemotron-3-nano-30b",
+  "temperature": 0.2,
   "num_predict": 2048,
   "num_ctx": 3584,
   "topk_retrieve": 25,
@@ -9,8 +9,10 @@
   "min_score": 0.2,
   "max_context": 5500,
   "semantic_weight": 0.7,
-  "ragas_provider": "api-isnrdra",
-  "ragas_model": "gpt-5.4",
-  "ragas_embed_provider": "local",
-  "ragas_embed_model": "intfloat/multilingual-e5-small"
+  "embed_provider": "sumopod",
+  "embed_model": "text-embedding-3-small",
+  "ragas_provider": "sumopod",
+  "ragas_model": "nvidia/nemotron-3-nano-30b",
+  "ragas_embed_provider": "sumopod",
+  "ragas_embed_model": "text-embedding-3-small"
 }

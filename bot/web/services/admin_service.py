@@ -98,6 +98,12 @@ def fetch_provider_models(cfg, provider: str) -> dict:
 
 
 def build_settings_payload(cfg, get_current_model, get_current_temperature, get_current_max_tokens) -> dict:
+    # Determine current embed model based on provider
+    if cfg.EMBED_PROVIDER == "sumopod":
+        current_embed_model = cfg.SUMOPOD_EMBED_MODEL
+    else:
+        current_embed_model = cfg.EMBED_MODEL if cfg.EMBED_PROVIDER == "openrouter" else cfg.LOCAL_EMBED_MODEL
+
     return {
         "provider": cfg.LLM_PROVIDER,
         "model": get_current_model(),
@@ -109,6 +115,8 @@ def build_settings_payload(cfg, get_current_model, get_current_temperature, get_
         "min_score": cfg.MIN_SCORE_THRESHOLD,
         "max_context": cfg.MAX_CONTEXT_CHARS,
         "semantic_weight": cfg.SEMANTIC_WEIGHT,
+        "embed_provider": cfg.EMBED_PROVIDER,
+        "embed_model": current_embed_model,
         "ragas_provider": cfg.RAGAS_PROVIDER,
         "ragas_model": _get_ragas_model(cfg),
         "ragas_embed_provider": cfg.RAGAS_EMBED_PROVIDER,

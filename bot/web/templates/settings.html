@@ -97,9 +97,31 @@
                     </div>
                 </section>
 
+                <!-- Embedding -->
+                <section class="settings-card" id="embed-settings">
+                    <h2>Embedding</h2>
+                    <p class="section-desc">Konfigurasi model embedding untuk pencarian dokumen. SumoPod (default) lebih akurat, Local sebagai fallback.</p>
+
+                    <div class="form-group">
+                        <label for="setting-embed-provider">Embedding Provider</label>
+                        <select id="setting-embed-provider">
+                            <option value="sumopod">SumoPod (Cloud)</option>
+                            <option value="local">Local (SentenceTransformer)</option>
+                            <option value="openrouter">OpenRouter (Cloud)</option>
+                        </select>
+                    </div>
+
+                    <div class="form-group">
+                        <label for="setting-embed-model">Embedding Model</label>
+                        <select id="setting-embed-model">
+                            <!-- Diisi dinamis oleh settings.js -->
+                        </select>
+                    </div>
+                </section>
+
                 <section class="settings-card" id="ragas-settings">
                     <h2>RAGAS Judge</h2>
-                    <p class="section-desc">Konfigurasi provider dan model judge untuk evaluasi RAGAS. Embedding evaluasi selalu lokal.</p>
+                    <p class="section-desc">Konfigurasi provider dan model judge untuk evaluasi RAGAS.</p>
 
                     <div class="form-group">
                         <label for="setting-ragas-provider">Provider RAGAS</label>
@@ -118,13 +140,18 @@
                     </div>
 
                     <div class="form-group">
-                        <label>Embedding Provider</label>
-                        <div class="helper-text"><span id="setting-ragas-embed-provider">local</span></div>
+                        <label for="setting-ragas-embed-provider">RAGAS Embedding Provider</label>
+                        <select id="setting-ragas-embed-provider">
+                            <option value="sumopod">SumoPod (Cloud)</option>
+                            <option value="local">Local (SentenceTransformer)</option>
+                        </select>
                     </div>
 
                     <div class="form-group">
-                        <label>Embedding Model</label>
-                        <div class="helper-text"><span id="setting-ragas-embed-model">intfloat/multilingual-e5-small</span></div>
+                        <label for="setting-ragas-embed-model">RAGAS Embedding Model</label>
+                        <select id="setting-ragas-embed-model">
+                            <!-- Diisi dinamis oleh settings.js -->
+                        </select>
                     </div>
                 </section>
 
