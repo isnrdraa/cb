@@ -1,6 +1,9 @@
+import json
 import re
 from copy import deepcopy
-from typing import Dict, List, Optional
+from functools import lru_cache
+from pathlib import Path
+from typing import Any, Dict, List, Optional
 
 import faiss
 import numpy as np
@@ -14,21 +17,6 @@ STOPWORDS = {
     "dengan", "apa", "siapa", "nya", "itu", "ini", "tidak", "pada", "oleh", "sudah", "bagi"
 }
 
-QUERY_EXPANSIONS = {
-    "kepanjangan": ["singkatan", "akronim", "artinya", "definisi"],
-    "prodi": ["program studi", "jurusan"],
-    "kaprodi": ["ketua program studi", "ketua prodi", "kepala program studi"],
-    "jurusan": ["program studi", "prodi"],
-    "biaya": ["spp", "uang kuliah", "harga"],
-    "lokasi": ["alamat", "tempat", "gedung"],
-    "kontak": ["telepon", "email", "hubungi"],
-    "dosen": ["pengajar", "staf akademik"],
-    "dekan": ["pimpinan fakultas"],
-    "s1 ti": ["s1 teknik informatika", "teknik informatika"],
-    "d3 ti": ["d3 teknik informatika", "teknik informatika diploma"],
-    "ti": ["teknik informatika"],
-}
-
 RETRIEVAL_CACHE = QueryCache(cfg.CACHE_MAX_SIZE, cfg.CACHE_TTL_SECONDS) if cfg.ENABLE_QUERY_CACHE else None
 
 
@@ -37,13 +25,122 @@ def clear_retrieval_cache():
         RETRIEVAL_CACHE.clear()
 
 
+def _tokenize(text: str) -> List[str]:
+    return re.findall(r"\w+", (text or "").lower())
+
+
+def _flatten_metadata_values(value: Any) -> List[str]:
+    if value is None:
+        return []
+    if isinstance(value, str):
+        return [value]
+    if isinstance(value, (int, float, bool)):
+        return [str(value)]
+    if isinstance(value, list):
+        flattened: List[str] = []
+        for item in value:
+            flattened.extend(_flatten_metadata_values(item))
+        return flattened
+    if isinstance(value, dict):
+        flattened = []
+        for item in value.values():
+            flattened.extend(_flatten_metadata_values(item))
+        return flattened
+    return []
+
+
+@lru_cache(maxsize=1)
+def _load_glossary_entries() -> List[Dict[str, Any]]:
+    glossary_path = Path(cfg.GLOSSARY_CHUNKS_JSON)
+    if not glossary_path.exists():
+        return []
+
+    try:
+        with glossary_path.open("r", encoding="utf-8") as f:
+            loaded = json.load(f)
+    except Exception:
+        return []
+
+    if not isinstance(loaded, list):
+        return []
+
+    entries: List[Dict[str, Any]] = []
+    for item in loaded:
+        if not isinstance(item, dict):
+            continue
+        metadata = item.get("metadata") or {}
+        if not isinstance(metadata, dict):
+            metadata = {}
+
+        raw_keywords = metadata.get("keywords")
+        keywords = [str(keyword).strip() for keyword in raw_keywords if str(keyword).strip()] if isinstance(raw_keywords, list) else []
+
+        phrase_pool = [
+            str(item.get("title") or "").strip(),
+            str(item.get("text") or "").strip(),
+            str(metadata.get("section") or "").strip(),
+            str(metadata.get("intent") or "").strip(),
+            str(metadata.get("sub_intent") or "").strip(),
+            *keywords,
+        ]
+        phrases = []
+        seen = set()
+        for phrase in phrase_pool:
+            normalized = phrase.lower().strip()
+            if not normalized or normalized in seen:
+                continue
+            seen.add(normalized)
+            phrases.append(normalized)
+
+        entries.append({
+            "phrases": phrases,
+            "keywords": [keyword.lower() for keyword in keywords],
+        })
+    return entries
+
+
+def _glossary_expansion_terms(query: str) -> List[str]:
+    q_lower = (query or "").strip().lower()
+    query_tokens = set(_tokenize(q_lower))
+    if not q_lower:
+        return []
+
+    expansions: List[str] = []
+    seen = set()
+    for entry in _load_glossary_entries():
+        phrases = entry.get("phrases") or []
+        if not phrases:
+            continue
+
+        matched = False
+        for phrase in phrases:
+            if " " in phrase:
+                if phrase in q_lower:
+                    matched = True
+                    break
+            elif phrase in query_tokens:
+                matched = True
+                break
+
+        if not matched:
+            continue
+
+        for keyword in entry.get("keywords") or []:
+            if keyword in seen:
+                continue
+            seen.add(keyword)
+            expansions.append(keyword)
+
+    return expansions
+
+
 def prepare_corpus(corpus: List[Dict]) -> List[Dict]:
     prepared = []
     for doc in corpus:
         metadata = doc.get("metadata", {}) or {}
+        metadata_blob = " ".join(_flatten_metadata_values(metadata))
         lexical_blob = " ".join([
-            (metadata.get("program") or ""),
-            " ".join(metadata.get("keywords", [])) if isinstance(metadata.get("keywords"), list) else "",
+            metadata_blob,
             (doc.get("id") or ""),
             (doc.get("section") or ""),
             (doc.get("title") or ""),
@@ -52,21 +149,13 @@ def prepare_corpus(corpus: List[Dict]) -> List[Dict]:
         ]).lower()
         new_doc = doc.copy()
         new_doc["_lexical_blob"] = lexical_blob
-        new_doc["_keyword_tokens"] = set(re.findall(r"\w+", lexical_blob))
+        new_doc["_keyword_tokens"] = set(_tokenize(lexical_blob))
         prepared.append(new_doc)
     return prepared
 
 
 def expand_query(query: str) -> str:
-    q_lower = query.lower()
-    query_tokens = set(re.findall(r"\w+", q_lower))
-    expanded_terms = []
-
-    for term, synonyms in QUERY_EXPANSIONS.items():
-        matched = term in q_lower if " " in term else term in query_tokens
-        if matched:
-            expanded_terms.extend(synonyms)
-
+    expanded_terms = _glossary_expansion_terms(query)
     if expanded_terms:
         return f"{query} {' '.join(expanded_terms)}"
     return query
@@ -74,7 +163,7 @@ def expand_query(query: str) -> str:
 
 def extract_keywords(query: str) -> set:
     expanded = expand_query(query)
-    tokens = re.findall(r"\w+", expanded.lower())
+    tokens = _tokenize(expanded)
     return {t for t in tokens if len(t) >= 3 and t not in STOPWORDS}
 
 
@@ -93,13 +182,13 @@ def lexical_score(doc: Dict, keywords: set) -> float:
         text = (doc.get("text") or "").lower()
         url = (doc.get("url") or "").lower()
         program = (metadata.get("program") or "").lower()
-        metadata_keywords = " ".join(metadata.get("keywords", [])).lower() if isinstance(metadata.get("keywords"), list) else ""
+        metadata_blob = " ".join(_flatten_metadata_values(metadata)).lower()
         doc_id = (doc.get("id") or "").lower()
 
         for kw in keywords:
             if kw in program:
                 score += 1.0
-            if kw in metadata_keywords:
+            if kw in metadata_blob:
                 score += 1.0
             if kw in doc_id:
                 score += 1.0
@@ -152,31 +241,7 @@ def hybrid_retrieve(query: str, corpus_snapshot: List[Dict], index_snapshot: "fa
         if cached is not None:
             return [deepcopy(doc) for doc in cached]
 
-    sem_w, lex_w = cfg.SEMANTIC_WEIGHT, cfg.LEXICAL_WEIGHT
-
     sem_results = semantic_search(query, cfg.TOPK_RETRIEVE, corpus_snapshot, index_snapshot)
-    if not sem_results:
-        return []
-
-    if not cfg.USE_RERANKING:
-        semantic_only = []
-        for idx, sem_score in sem_results.items():
-            if idx >= len(corpus_snapshot):
-                continue
-
-            sem_norm = (sem_score + 1.0) / 2.0 if sem_score > 0 else 0.0
-            final = sem_norm
-
-            if final < cfg.MIN_SCORE_THRESHOLD:
-                continue
-
-            doc = corpus_snapshot[idx].copy()
-            doc["_score"] = final
-            semantic_only.append(doc)
-
-        semantic_only.sort(key=lambda x: x["_score"], reverse=True)
-        return semantic_only[:top_k_val]
-
     keywords = extract_keywords(query)
 
     lex_results = {}
@@ -189,6 +254,7 @@ def hybrid_retrieve(query: str, corpus_snapshot: List[Dict], index_snapshot: "fa
     if not all_idx:
         return []
 
+    sem_w, lex_w = cfg.SEMANTIC_WEIGHT, cfg.LEXICAL_WEIGHT
     max_lex = max(lex_results.values()) if lex_results else 1.0
 
     combined = []
@@ -201,7 +267,6 @@ def hybrid_retrieve(query: str, corpus_snapshot: List[Dict], index_snapshot: "fa
 
         sem_norm = (sem_score + 1.0) / 2.0 if sem_score > 0 else 0.0
         lex_norm = lex_score_val / max_lex if max_lex > 0 else 0.0
-
         final = sem_w * sem_norm + lex_w * lex_norm
 
         if final < cfg.MIN_SCORE_THRESHOLD:

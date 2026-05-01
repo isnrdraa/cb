@@ -1,8 +1,10 @@
 // Settings Script
 
 const defaultSettings = {
-    provider: 'openrouter',
-    model: 'google/gemini-2.5-flash-lite',
+    provider: 'api-isnrdra',
+    model: 'gpt-5.4',
+    ragas_provider: 'api-isnrdra',
+    ragas_model: 'gpt-5.4',
     temperature: 0.15,
     num_predict: 2048,
     num_ctx: 3584,
@@ -13,8 +15,29 @@ const defaultSettings = {
     semantic_weight: 0.65,
 };
 
+const dynamicProviderModels = {};
+
 // Model list per provider
 const providerModels = {
+    'api-isnrdra': [
+        { value: 'claude-opus-4.6', label: 'claude-opus-4.6' },
+        { value: 'deepseek-v3-2-volc', label: 'deepseek-v3-2-volc' },
+        { value: 'enowx-default', label: 'enowx-default' },
+        { value: 'gemini-2.5-flash', label: 'gemini-2.5-flash' },
+        { value: 'gemini-2.5-pro', label: 'gemini-2.5-pro' },
+        { value: 'gemini-3.0-flash', label: 'gemini-3.0-flash' },
+        { value: 'gemini-3.1-flash-lite', label: 'gemini-3.1-flash-lite' },
+        { value: 'gemini-3.1-pro', label: 'gemini-3.1-pro' },
+        { value: 'gpt-5.1', label: 'gpt-5.1' },
+        { value: 'gpt-5.1-codex', label: 'gpt-5.1-codex' },
+        { value: 'gpt-5.1-codex-max', label: 'gpt-5.1-codex-max' },
+        { value: 'gpt-5.1-codex-mini', label: 'gpt-5.1-codex-mini' },
+        { value: 'gpt-5.2', label: 'gpt-5.2' },
+        { value: 'gpt-5.2-codex', label: 'gpt-5.2-codex' },
+        { value: 'gpt-5.3-codex', label: 'gpt-5.3-codex' },
+        { value: 'gpt-5.4', label: 'gpt-5.4' },
+        { value: 'kimi-k2.5', label: 'kimi-k2.5' },
+    ],
     ollama: [
         { value: 'gemma3:4b',         label: 'gemma3:4b' },
         { value: 'gemma3:4b-it-qat',  label: 'gemma3:4b-it-qat' },
@@ -38,11 +61,28 @@ const providerModels = {
     ],
 };
 
+const ragasProviderModels = {
+    'api-isnrdra': providerModels['api-isnrdra'],
+    openrouter: providerModels.openrouter,
+};
+
+function getModelsForProvider(provider, isRagas = false) {
+    if (provider === 'api-isnrdra' && Array.isArray(dynamicProviderModels['api-isnrdra']) && dynamicProviderModels['api-isnrdra'].length > 0) {
+        return dynamicProviderModels['api-isnrdra'];
+    }
+    return isRagas ? (ragasProviderModels[provider] || []) : (providerModels[provider] || []);
+}
+
+function getDefaultRagasModel(provider) {
+    const models = getModelsForProvider(provider, true);
+    return models.length > 0 ? models[0].value : '';
+}
+
 function updateModelOptions(provider, selectedModel) {
     const modelEl = document.getElementById('setting-model');
     if (!modelEl) return;
 
-    const models = providerModels[provider] || [];
+    const models = getModelsForProvider(provider);
     modelEl.innerHTML = '';
 
     models.forEach(m => {
@@ -65,6 +105,35 @@ function updateModelOptions(provider, selectedModel) {
     }
 }
 
+function updateRagasModelOptions(provider, selectedModel) {
+    const modelEl = document.getElementById('setting-ragas-model');
+    if (!modelEl) return;
+
+    const models = getModelsForProvider(provider, true);
+    modelEl.innerHTML = '';
+
+    models.forEach(m => {
+        const opt = document.createElement('option');
+        opt.value = m.value;
+        opt.textContent = m.label;
+        modelEl.appendChild(opt);
+    });
+
+    if (selectedModel) {
+        let found = Array.from(modelEl.options).some(o => o.value === selectedModel);
+        if (!found && models.length === 0) {
+            const opt = document.createElement('option');
+            opt.value = selectedModel;
+            opt.textContent = selectedModel + ' (custom)';
+            modelEl.appendChild(opt);
+        }
+        modelEl.value = found ? selectedModel : getDefaultRagasModel(provider);
+        return;
+    }
+
+    modelEl.value = getDefaultRagasModel(provider);
+}
+
 // Slider Bindings
 const sliderBindings = [
     { slider: 'setting-temperature', display: 'temp-val' },
@@ -79,6 +148,9 @@ const sliderBindings = [
 
 document.addEventListener('DOMContentLoaded', () => {
     setupSliders();
+    updateModelOptions(defaultSettings.provider, defaultSettings.model);
+    updateRagasModelOptions(defaultSettings.ragas_provider, defaultSettings.ragas_model);
+    loadProviderModels('api-isnrdra');
     loadCurrentConfig();
     loadStats();
 
@@ -87,7 +159,42 @@ document.addEventListener('DOMContentLoaded', () => {
         const currentModel = document.getElementById('setting-model').value;
         updateModelOptions(e.target.value, currentModel);
     });
+    document.getElementById('setting-ragas-provider').addEventListener('change', (e) => {
+        const currentModel = document.getElementById('setting-ragas-model').value;
+        updateRagasModelOptions(e.target.value, currentModel);
+    });
 });
+
+async function loadProviderModels(provider) {
+    if (provider !== 'api-isnrdra') return;
+
+    try {
+        const res = await fetch(`/api/provider-models?provider=${encodeURIComponent(provider)}`);
+        const data = await res.json();
+        if (!res.ok || !Array.isArray(data.models) || data.models.length === 0) {
+            console.warn('Failed to load provider models:', data.error || res.statusText);
+            return;
+        }
+
+        dynamicProviderModels[provider] = data.models;
+
+        const providerEl = document.getElementById('setting-provider');
+        const currentProvider = providerEl ? providerEl.value : defaultSettings.provider;
+        const currentModel = document.getElementById('setting-model')?.value || defaultSettings.model;
+        if (currentProvider === provider) {
+            updateModelOptions(provider, currentModel);
+        }
+
+        const ragasProviderEl = document.getElementById('setting-ragas-provider');
+        const currentRagasProvider = ragasProviderEl ? ragasProviderEl.value : defaultSettings.ragas_provider;
+        const currentRagasModel = document.getElementById('setting-ragas-model')?.value || defaultSettings.ragas_model;
+        if (currentRagasProvider === provider) {
+            updateRagasModelOptions(provider, currentRagasModel);
+        }
+    } catch (e) {
+        console.warn('Failed to fetch provider models:', e);
+    }
+}
 
 function setupSliders() {
     sliderBindings.forEach(({ slider, display }) => {
@@ -111,31 +218,46 @@ async function loadCurrentConfig() {
     try {
         const res = await fetch('/api/config');
         const data = await res.json();
+        const merged = {
+            ...defaultSettings,
+            ...data,
+        };
 
         // Provider
         const providerEl = document.getElementById('setting-provider');
-        if (providerEl && data.provider) {
-            providerEl.value = data.provider;
-            document.getElementById('provider-badge').textContent = data.provider;
+        if (providerEl) {
+            providerEl.value = merged.provider;
+            document.getElementById('provider-badge').textContent = merged.provider;
         }
 
         // Model — update list sesuai provider terlebih dahulu
-        if (data.provider) {
-            updateModelOptions(data.provider, data.model);
+        updateModelOptions(merged.provider, merged.model);
+
+        const ragasProviderEl = document.getElementById('setting-ragas-provider');
+        if (ragasProviderEl) {
+            ragasProviderEl.value = merged.ragas_provider;
+            updateRagasModelOptions(merged.ragas_provider, merged.ragas_model);
+        }
+
+        if (merged.ragas_embed_provider !== undefined) {
+            document.getElementById('setting-ragas-embed-provider').textContent = merged.ragas_embed_provider;
+        }
+        if (merged.ragas_embed_model !== undefined) {
+            document.getElementById('setting-ragas-embed-model').textContent = merged.ragas_embed_model;
         }
 
         // Sliders
-        setSlider('setting-temperature', 'temp-val', data.temperature);
-        setSlider('setting-max-tokens', 'tokens-val', data.num_predict);
-        setSlider('setting-ctx', 'ctx-val', data.num_ctx);
-        setSlider('setting-topk-retrieve', 'retrieve-val', data.topk_retrieve);
-        setSlider('setting-topk-rerank', 'rerank-val', data.topk_rerank);
-        setSlider('setting-min-score', 'score-val', data.min_score);
-        setSlider('setting-max-context', 'context-val', data.max_context);
-        setSlider('setting-semantic', 'semantic-val', data.semantic_weight);
+        setSlider('setting-temperature', 'temp-val', merged.temperature);
+        setSlider('setting-max-tokens', 'tokens-val', merged.num_predict);
+        setSlider('setting-ctx', 'ctx-val', merged.num_ctx);
+        setSlider('setting-topk-retrieve', 'retrieve-val', merged.topk_retrieve);
+        setSlider('setting-topk-rerank', 'rerank-val', merged.topk_rerank);
+        setSlider('setting-min-score', 'score-val', merged.min_score);
+        setSlider('setting-max-context', 'context-val', merged.max_context);
+        setSlider('setting-semantic', 'semantic-val', merged.semantic_weight);
 
-        if (data.semantic_weight !== undefined) {
-            const lex = (1 - data.semantic_weight).toFixed(1);
+        if (merged.semantic_weight !== undefined) {
+            const lex = (1 - merged.semantic_weight).toFixed(1);
             document.getElementById('lexical-val').textContent = lex;
         }
 
@@ -167,6 +289,8 @@ function getFormValues() {
     return {
         provider: document.getElementById('setting-provider').value,
         model: document.getElementById('setting-model').value,
+        ragas_provider: document.getElementById('setting-ragas-provider').value,
+        ragas_model: document.getElementById('setting-ragas-model').value,
         temperature: parseFloat(document.getElementById('setting-temperature').value),
         num_predict: parseInt(document.getElementById('setting-max-tokens').value),
         num_ctx: parseInt(document.getElementById('setting-ctx').value),
@@ -210,7 +334,11 @@ function resetAllSettings() {
     const s = defaultSettings;
 
     document.getElementById('setting-provider').value = s.provider;
-    document.getElementById('setting-model').value = s.model;
+    updateModelOptions(s.provider, s.model);
+    document.getElementById('setting-ragas-provider').value = s.ragas_provider;
+    updateRagasModelOptions(s.ragas_provider, s.ragas_model);
+    document.getElementById('setting-ragas-embed-provider').textContent = 'local';
+    document.getElementById('setting-ragas-embed-model').textContent = 'intfloat/multilingual-e5-small';
 
     setSlider('setting-temperature', 'temp-val', s.temperature);
     setSlider('setting-max-tokens', 'tokens-val', s.num_predict);

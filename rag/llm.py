@@ -111,11 +111,60 @@ def call_openrouter(prompt: str, conversation_history: Optional[List[Dict]] = No
         raise RuntimeError(f"OpenRouter API failed: {e}")
 
 
+def call_api_isnrdra(prompt: str, conversation_history: Optional[List[Dict]] = None) -> str:
+    import requests
+
+    if not cfg.API_ISNRDRA_API_KEY:
+        raise RuntimeError("API_ISNRDRA_API_KEY not set")
+
+    headers = {
+        "Authorization": f"Bearer {cfg.API_ISNRDRA_API_KEY}",
+        "Content-Type": "application/json",
+    }
+
+    messages = [{"role": "system", "content": cfg.SYSTEM_PROMPT}]
+    if conversation_history:
+        for msg in conversation_history:
+            messages.append({
+                "role": msg["role"],
+                "content": msg["content"]
+            })
+    messages.append({"role": "user", "content": prompt})
+
+    payload = {
+        "model": cfg.API_ISNRDRA_MODEL,
+        "messages": messages,
+        "temperature": cfg.API_ISNRDRA_TEMPERATURE,
+        "max_tokens": cfg.API_ISNRDRA_MAX_TOKENS,
+    }
+    if cfg.API_ISNRDRA_REASONING_EFFORT:
+        payload["reasoning_effort"] = cfg.API_ISNRDRA_REASONING_EFFORT
+
+    try:
+        response = requests.post(
+            cfg.API_ISNRDRA_API_URL,
+            headers=headers,
+            json=payload,
+            timeout=60
+        )
+        response.raise_for_status()
+
+        data = response.json()
+        if "choices" in data and len(data["choices"]) > 0:
+            return data["choices"][0]["message"]["content"].strip()
+        raise RuntimeError(f"Unexpected api-isnrdra response: {data}")
+    except requests.exceptions.RequestException as e:
+        logger.error(f"api-isnrdra API error: {e}")
+        raise RuntimeError(f"api-isnrdra API failed: {e}")
+
+
 def call_llm(prompt: str, conversation_history: Optional[List[Dict]] = None) -> str:
     start = time.time()
     try:
         if cfg.LLM_PROVIDER == "gemini":
             result = call_gemini(prompt)
+        elif cfg.LLM_PROVIDER == "api-isnrdra":
+            result = call_api_isnrdra(prompt, conversation_history)
         elif cfg.LLM_PROVIDER == "openrouter":
             result = call_openrouter(prompt, conversation_history)
         else:

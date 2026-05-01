@@ -1,9 +1,92 @@
+import os
+from urllib.parse import urlparse
+
+import requests
+
 from rag import runtime
 
 
 def _get_corpus_size() -> int:
     corpus, _ = runtime.get_snapshot()
     return len(corpus)
+
+
+def _get_ragas_model(cfg) -> str:
+    if cfg.RAGAS_JUDGE_MODEL:
+        return cfg.RAGAS_JUDGE_MODEL
+    if cfg.RAGAS_PROVIDER == "openrouter":
+        return cfg.OPENROUTER_MODEL or "google/gemma-3-27b-it"
+    return cfg.API_ISNRDRA_MODEL or "claude-opus-4.6"
+
+
+def _normalize_openai_base_url(base_url: str) -> str:
+    normalized = (base_url or "").strip().rstrip("/")
+    if not normalized:
+        raise RuntimeError("Base URL provider kosong")
+    if normalized.endswith("/v1"):
+        return normalized
+    return f"{normalized}/v1"
+
+
+def _format_model_label(item: dict, model_id: str) -> str:
+    parts = [model_id]
+    for key in ("tier", "provider", "owned_by"):
+        value = item.get(key)
+        if value:
+            parts.append(str(value))
+            break
+    return " - ".join(parts)
+
+
+def fetch_provider_models(cfg, provider: str) -> dict:
+    provider = (provider or "").strip().lower()
+    if provider != "api-isnrdra":
+        raise RuntimeError(f"Provider model list belum didukung: {provider}")
+
+    api_key = (getattr(cfg, "API_ISNRDRA_API_KEY", "") or "").strip() or (os.getenv("API_ISNRDRA_API_KEY") or "").strip()
+    if not api_key:
+        raise RuntimeError("API_ISNRDRA_API_KEY belum diset")
+
+    base_url = _normalize_openai_base_url(
+        (getattr(cfg, "API_ISNRDRA_BASE_URL", "") or os.getenv("API_ISNRDRA_BASE_URL") or "").strip()
+    )
+    models_url = f"{base_url}/models"
+    response = requests.get(
+        models_url,
+        headers={"Authorization": f"Bearer {api_key}"},
+        timeout=20,
+    )
+    response.raise_for_status()
+
+    payload = response.json()
+    items = payload.get("data") if isinstance(payload, dict) else payload
+    if not isinstance(items, list):
+        raise RuntimeError("Format respons model provider tidak dikenali")
+
+    models = []
+    seen = set()
+    for item in items:
+        if not isinstance(item, dict):
+            continue
+        model_id = str(item.get("id") or item.get("name") or item.get("model") or "").strip()
+        if not model_id or model_id in seen:
+            continue
+        seen.add(model_id)
+        models.append(
+            {
+                "value": model_id,
+                "label": _format_model_label(item, model_id),
+            }
+        )
+
+    models.sort(key=lambda item: item["value"])
+    parsed = urlparse(models_url)
+    source = f"{parsed.scheme}://{parsed.netloc}{parsed.path}"
+    return {
+        "provider": provider,
+        "models": models,
+        "source": source,
+    }
 
 
 def build_settings_payload(cfg, get_current_model, get_current_temperature, get_current_max_tokens) -> dict:
@@ -18,6 +101,10 @@ def build_settings_payload(cfg, get_current_model, get_current_temperature, get_
         "min_score": cfg.MIN_SCORE_THRESHOLD,
         "max_context": cfg.MAX_CONTEXT_CHARS,
         "semantic_weight": cfg.SEMANTIC_WEIGHT,
+        "ragas_provider": cfg.RAGAS_PROVIDER,
+        "ragas_model": _get_ragas_model(cfg),
+        "ragas_embed_provider": cfg.RAGAS_EMBED_PROVIDER,
+        "ragas_embed_model": cfg.RAGAS_EMBED_MODEL,
     }
 
 

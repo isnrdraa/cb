@@ -45,6 +45,7 @@
                     <div class="form-group">
                         <label for="setting-provider">Provider</label>
                         <select id="setting-provider">
+                            <option value="api-isnrdra">api-isnrdra (Cloud)</option>
                             <option value="ollama">Ollama (Local)</option>
                             <option value="openrouter">OpenRouter (Cloud)</option>
                             <option value="gemini">Google Gemini</option>
@@ -92,6 +93,36 @@
                             <span>512</span>
                             <span>8192</span>
                         </div>
+                    </div>
+                </section>
+
+                <section class="settings-card" id="ragas-settings">
+                    <h2>RAGAS Judge</h2>
+                    <p class="section-desc">Konfigurasi provider dan model judge untuk evaluasi RAGAS. Embedding evaluasi selalu lokal.</p>
+
+                    <div class="form-group">
+                        <label for="setting-ragas-provider">Provider RAGAS</label>
+                        <select id="setting-ragas-provider">
+                            <option value="api-isnrdra">api-isnrdra (Cloud)</option>
+                            <option value="openrouter">OpenRouter (Cloud)</option>
+                        </select>
+                    </div>
+
+                    <div class="form-group">
+                        <label for="setting-ragas-model">Model Judge</label>
+                        <select id="setting-ragas-model">
+                            <!-- Diisi dinamis oleh settings.js sesuai provider -->
+                        </select>
+                    </div>
+
+                    <div class="form-group">
+                        <label>Embedding Provider</label>
+                        <div class="helper-text"><span id="setting-ragas-embed-provider">local</span></div>
+                    </div>
+
+                    <div class="form-group">
+                        <label>Embedding Model</label>
+                        <div class="helper-text"><span id="setting-ragas-embed-model">intfloat/multilingual-e5-small</span></div>
                     </div>
                 </section>
 

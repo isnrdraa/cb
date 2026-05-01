@@ -1,6 +1,6 @@
 import logging
 
-from bot.web.services.admin_service import build_settings_payload, build_stats_payload
+from bot.web.services.admin_service import build_settings_payload, build_stats_payload, fetch_provider_models
 
 logger = logging.getLogger("fti_web.admin")
 
@@ -64,9 +64,11 @@ def register_admin_routes(app, request, jsonify, cfg, rag, conv, require_admin_a
             save_data = build_settings_payload(cfg, get_current_model, get_current_temperature, get_current_max_tokens)
             save_persistent_settings(save_data)
             logger.info(
-                "settings_updated provider=%s model=%s temperature=%s max_tokens=%s topk=%s/%s min_score=%s semantic_weight=%s lexical_weight=%s",
+                "settings_updated provider=%s model=%s ragas_provider=%s ragas_model=%s temperature=%s max_tokens=%s topk=%s/%s min_score=%s semantic_weight=%s lexical_weight=%s",
                 cfg.LLM_PROVIDER,
                 get_current_model(),
+                cfg.RAGAS_PROVIDER,
+                cfg.RAGAS_JUDGE_MODEL,
                 get_current_temperature(),
                 get_current_max_tokens(),
                 cfg.TOPK_RETRIEVE,
@@ -82,3 +84,15 @@ def register_admin_routes(app, request, jsonify, cfg, rag, conv, require_admin_a
     @require_admin_api
     def get_stats():
         return jsonify(build_stats_payload(rag))
+
+    @app.route('/api/provider-models', methods=['GET'])
+    @require_admin_api
+    def provider_models_api():
+        provider = request.args.get('provider', '').strip().lower()
+        if not provider:
+            return jsonify({'error': 'provider is required'}), 400
+        try:
+            return jsonify(fetch_provider_models(cfg, provider))
+        except Exception as exc:
+            logger.warning("provider_models_failed provider=%s error=%s", provider, exc)
+            return jsonify({'error': str(exc), 'provider': provider, 'models': []}), 502

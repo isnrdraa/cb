@@ -51,7 +51,9 @@ def log_query(user: str, query: str, docs: int, timing: dict, cache_hit: bool):
 # Helper Utils
 def get_current_model():
     """Get current LLM model based on provider"""
-    if cfg.LLM_PROVIDER == 'openrouter':
+    if cfg.LLM_PROVIDER == 'api-isnrdra':
+        return cfg.API_ISNRDRA_MODEL
+    elif cfg.LLM_PROVIDER == 'openrouter':
         return cfg.OPENROUTER_MODEL
     elif cfg.LLM_PROVIDER == 'gemini':
         return cfg.GEMINI_MODEL

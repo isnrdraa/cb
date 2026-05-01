@@ -16,8 +16,6 @@ from rag import runtime
 from rag.retrieval import (
     clear_retrieval_cache,
     hybrid_retrieve as _hybrid_retrieve,
-    is_role_query,
-    is_visi_misi_query,
     prepare_corpus,
     semantic_search as _semantic_search,
 )
@@ -117,6 +115,18 @@ def hybrid_retrieve(query: str, top_k: Optional[int] = None) -> List[Dict]:
     return _hybrid_retrieve(query, corpus_snapshot, index_snapshot, top_k)
 
 
+def select_prompt_template(query: str, docs: Optional[List[Dict]] = None) -> str:
+    docs = docs or []
+    for doc in docs:
+        metadata = doc.get("metadata", {}) or {}
+        section = str(metadata.get("section") or doc.get("section") or "").lower()
+        intent = str(metadata.get("intent") or "").lower()
+        sub_intent = str(metadata.get("sub_intent") or "").lower()
+        if section in {"visi", "misi"} or intent in {"visi_query", "misi_query"} or sub_intent in {"visi", "misi"}:
+            return cfg.VISI_MISI_PROMPT_TEMPLATE
+    return cfg.RAG_PROMPT_TEMPLATE
+
+
 # Pipelines
 def answer_query(query: str, return_sources: bool = True, use_cache: bool = True) -> Dict:
     start = time.time()
@@ -152,7 +162,7 @@ def answer_query(query: str, return_sources: bool = True, use_cache: bool = True
     context = build_context(docs, cfg.MAX_CONTEXT_CHARS)
     
     # Prompt
-    template = cfg.VISI_MISI_PROMPT_TEMPLATE if is_visi_misi_query(query) else cfg.RAG_PROMPT_TEMPLATE
+    template = select_prompt_template(query, docs)
     prompt = template.format(context=context, query=query)
     
     # LLM
@@ -213,14 +223,13 @@ def answer_query_with_history(
     context = build_context(docs, cfg.MAX_CONTEXT_CHARS)
     
     # Build prompt with RAG context
-    template = cfg.VISI_MISI_PROMPT_TEMPLATE if is_visi_misi_query(query) else cfg.RAG_PROMPT_TEMPLATE
+    template = select_prompt_template(query, docs)
     prompt = template.format(context=context, query=query)
     
     # Call LLM with conversation history
     llm_start = time.time()
     try:
-        history_for_llm = None if is_role_query(query) else conversation_history
-        answer = call_llm(prompt, history_for_llm)
+        answer = call_llm(prompt, conversation_history)
     except Exception as llm_err:
         logger.error(f"LLM error in answer_query_with_history: {llm_err}")
         answer = "Maaf, terjadi kesalahan saat menghasilkan jawaban."

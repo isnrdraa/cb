@@ -10,9 +10,11 @@ warnings.filterwarnings(
 
 import argparse
 import json
+import math
 import os
 from pathlib import Path
 from typing import List, Dict, Any
+from urllib.parse import urlparse
 
 from dotenv import load_dotenv
 from datasets import Dataset
@@ -21,8 +23,8 @@ from ragas.metrics._faithfulness import faithfulness
 from ragas.metrics._answer_relevance import answer_relevancy
 from ragas.metrics._context_precision import ContextUtilization
 from ragas.metrics._context_recall import NonLLMContextRecall
-from langchain_openai import ChatOpenAI, OpenAIEmbeddings
-from openai import OpenAI
+from langchain_openai import ChatOpenAI
+from sentence_transformers import SentenceTransformer
 import csv
 
 from eval_logging import EVAL_LOG_JSON, prepare_eval_labeled_logs
@@ -293,28 +295,41 @@ def build_ragas_dataset(
     return Dataset.from_list(rows), row_log_indices
 
 
-def _make_openrouter_judge_llm(model: str):
-    """
-    Ragas menerima LLM LangChain; ini kita set ChatOpenAI agar bisa ke OpenRouter.
-    """
-    api_key = (os.getenv("OPENROUTER_API_KEY") or "").strip()
-    if not api_key:
-        # fallback ke OPENAI_API_KEY kalau user set itu
-        api_key = (os.getenv("OPENAI_API_KEY") or "").strip()
+class LocalSentenceTransformerEmbeddings:
+    def __init__(self, model_name: str):
+        self.model_name = model_name
+        self._model = SentenceTransformer(model_name)
+
+    def embed_query(self, text: str) -> List[float]:
+        return self._model.encode(text, normalize_embeddings=True).tolist()
+
+    def embed_documents(self, texts: List[str]) -> List[List[float]]:
+        return self._model.encode(texts, normalize_embeddings=True).tolist()
+
+
+def _make_ragas_judge_llm(provider: str, model: str):
+    provider = (provider or "api-isnrdra").strip().lower()
+
+    if provider == "api-isnrdra":
+        api_key = (os.getenv("API_ISNRDRA_API_KEY") or "").strip()
+        base_url = (os.getenv("API_ISNRDRA_BASE_URL") or "https://api.isnrdra.dev").strip().rstrip("/")
+        default_headers = {}
+    elif provider == "openrouter":
+        api_key = (os.getenv("OPENROUTER_API_KEY") or "").strip() or (os.getenv("OPENAI_API_KEY") or "").strip()
+        base_url = (os.getenv("OPENROUTER_BASE_URL") or "").strip() or "https://openrouter.ai/api/v1"
+        default_headers = {
+            "HTTP-Referer": (os.getenv("OPENROUTER_SITE_URL") or "http://localhost").strip(),
+            "X-Title": (os.getenv("OPENROUTER_SITE_NAME") or "FTI RAG Chatbot").strip(),
+        }
+    else:
+        raise RuntimeError(f"Provider RAGAS tidak didukung: {provider}")
 
     if not api_key:
-        raise RuntimeError(
-            "API key belum diset. Set OPENROUTER_API_KEY (disarankan) atau OPENAI_API_KEY."
-        )
+        raise RuntimeError(f"API key untuk provider RAGAS '{provider}' belum diset")
 
-    base_url = (os.getenv("OPENROUTER_BASE_URL") or "").strip() or "https://openrouter.ai/api/v1"
+    if not base_url.endswith("/v1"):
+        base_url = base_url.rstrip("/") + "/v1"
 
-    # Header opsional untuk OpenRouter analytics
-    site_url = (os.getenv("OPENROUTER_SITE_URL") or "http://localhost").strip()
-    site_name = (os.getenv("OPENROUTER_SITE_NAME") or "FTI RAG Chatbot").strip()
-
-    # Try to force strict JSON outputs (prevents ```json fences that break Ragas parsing).
-    # Note: hanya bekerja pada model/provider yang mendukung OpenAI `response_format`.
     json_mode = (os.getenv("RAGAS_JSON_MODE", "true").lower() == "true")
     extra_body = {"response_format": {"type": "json_object"}} if json_mode else None
 
@@ -323,43 +338,57 @@ def _make_openrouter_judge_llm(model: str):
         temperature=0.0,
         api_key=api_key,
         base_url=base_url,
-        default_headers={
-            "HTTP-Referer": site_url,
-            "X-Title": site_name,
-        },
+        default_headers=default_headers or None,
         extra_body=extra_body,
     )
 
 
-def _make_openrouter_embeddings(model: str) -> OpenAIEmbeddings:
-    """
-    Embeddings untuk Ragas via OpenRouter (OpenAI-compatible embeddings endpoint).
-    Tidak menggunakan download model lokal lagi.
-    """
-    api_key = (os.getenv("OPENROUTER_API_KEY") or "").strip()
-    if not api_key:
-        api_key = (os.getenv("OPENAI_API_KEY") or "").strip()
-    if not api_key:
+def _safe_base_url_for_display(llm) -> str:
+    base_url = getattr(llm, "openai_api_base", None) or getattr(llm, "base_url", None) or ""
+    parsed = urlparse(str(base_url))
+    if parsed.scheme and parsed.netloc:
+        return f"{parsed.scheme}://{parsed.netloc}{parsed.path}"
+    return str(base_url)
+
+
+def _preflight_ragas_judge(llm, provider: str, model: str) -> None:
+    try:
+        response = llm.invoke(
+            [
+                {
+                    "role": "system",
+                    "content": "Return valid JSON only.",
+                },
+                {
+                    "role": "user",
+                    "content": 'Respond with {"ok": true}.',
+                },
+            ]
+        )
+    except Exception as exc:
         raise RuntimeError(
-            "API key belum diset. Set OPENROUTER_API_KEY (disarankan) atau OPENAI_API_KEY."
+            "Preflight judge RAGAS gagal "
+            f"(provider={provider}, model={model}, base_url={_safe_base_url_for_display(llm)}): {exc}"
+        ) from exc
+
+    content = getattr(response, "content", "")
+    if isinstance(content, list):
+        content = "".join(getattr(part, "text", "") if not isinstance(part, dict) else str(part.get("text", "")) for part in content)
+    if not str(content).strip():
+        raise RuntimeError(
+            "Preflight judge RAGAS mengembalikan respons kosong "
+            f"(provider={provider}, model={model}, base_url={_safe_base_url_for_display(llm)})"
         )
 
-    base_url = (os.getenv("OPENROUTER_BASE_URL") or "").strip() or "https://openrouter.ai/api/v1"
 
-    # Pakai LangChain OpenAIEmbeddings karena metric v1 `answer_relevancy`
-    # mengharapkan method embed_query/embed_documents.
-    site_url = (os.getenv("OPENROUTER_SITE_URL") or "http://localhost").strip()
-    site_name = (os.getenv("OPENROUTER_SITE_NAME") or "FTI RAG Chatbot").strip()
+def _is_nan_number(value: Any) -> bool:
+    return isinstance(value, float) and math.isnan(value)
 
-    return OpenAIEmbeddings(
-        model=model,
-        api_key=api_key,
-        base_url=base_url,
-        default_headers={
-            "HTTP-Referer": site_url,
-            "X-Title": site_name,
-        },
-    )
+
+def _all_llm_metrics_failed(metrics_dict: Dict[str, float]) -> bool:
+    llm_metric_names = ("faithfulness", "answer_relevancy", "context_precision")
+    values = [metrics_dict.get(name) for name in llm_metric_names if name in metrics_dict]
+    return bool(values) and all(_is_nan_number(value) for value in values)
 
 
 def main():
@@ -389,18 +418,22 @@ def main():
         help="Folder yang berisi *chunks.json untuk lookup URL -> teks konteks",
     )
     parser.add_argument(
+        "--provider",
+        type=str,
+        default=os.getenv("RAGAS_PROVIDER", "api-isnrdra"),
+        help="Provider judge RAGAS. Saat ini mendukung api-isnrdra atau openrouter.",
+    )
+    parser.add_argument(
         "--judge-model",
         type=str,
-        default=os.getenv("RAGAS_JUDGE_MODEL", "google/gemini-2.0-flash-001"),
-        help="Model OpenRouter untuk LLM judge (OpenAI-compatible via base_url)",
+        default=os.getenv("RAGAS_JUDGE_MODEL", "gpt-5.4"),
+        help="Model judge untuk evaluasi RAGAS",
     )
     parser.add_argument(
         "--embed-model",
         type=str,
-        # Default ke embedding model yang umum tersedia via OpenAI-compatible endpoint.
-        # Jika kamu punya embedding model lain di OpenRouter, set via env RAGAS_EMBED_MODEL.
-        default=os.getenv("RAGAS_EMBED_MODEL", "text-embedding-3-small"),
-        help="Model embeddings via OpenRouter (OpenAI-compatible embeddings endpoint)",
+        default=os.getenv("RAGAS_EMBED_MODEL", "intfloat/multilingual-e5-small"),
+        help="Model embedding lokal untuk RAGAS",
     )
     parser.add_argument(
         "--max-contexts",
@@ -473,9 +506,10 @@ def main():
     )
     print(f"[INFO] Dataset size: {len(dataset)}")
 
-    # LLM judge + embeddings (keduanya via OpenRouter, OpenAI-compatible)
-    llm = _make_openrouter_judge_llm(args.judge_model)
-    embeddings = _make_openrouter_embeddings(args.embed_model)
+    # LLM judge via provider terpilih, embedding selalu lokal.
+    llm = _make_ragas_judge_llm(args.provider, args.judge_model)
+    _preflight_ragas_judge(llm, args.provider, args.judge_model)
+    embeddings = LocalSentenceTransformerEmbeddings(args.embed_model)
 
     # Preflight: cek embedding model valid (biar error-nya jelas di awal)
     try:
@@ -483,8 +517,7 @@ def main():
     except Exception as e:
         raise RuntimeError(
             f"Gagal membuat embedding dengan model '{args.embed_model}'. "
-            f"Set `RAGAS_EMBED_MODEL` ke model embedding yang tersedia di OpenRouter "
-            f"(contoh: 'text-embedding-3-small'). Detail: {e}"
+            f"Set `RAGAS_EMBED_MODEL` ke model lokal SentenceTransformer yang valid. Detail: {e}"
         )
 
     # Turunkan strictness answer_relevancy agar tidak meminta n=3 generations (lebih stabil di OpenRouter)
@@ -529,6 +562,13 @@ def main():
     else:
         # fallback (jaga-jaga bila result dict-like pada versi lain)
         metrics_dict = {k: float(v) for k, v in result.items()}  # type: ignore[attr-defined]
+
+    if _all_llm_metrics_failed(metrics_dict):
+        raise RuntimeError(
+            "Semua metrik RAGAS yang membutuhkan judge LLM gagal "
+            f"(provider={args.provider}, model={args.judge_model}, base_url={_safe_base_url_for_display(llm)}). "
+            "Biasanya ini berarti request judge diblokir provider atau model tersebut tidak diizinkan."
+        )
 
     output_path.parent.mkdir(parents=True, exist_ok=True)
     with output_path.open("w", encoding="utf-8") as f:

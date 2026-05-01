@@ -122,8 +122,7 @@ def register_chat_routes(app, request, jsonify, session, rag, cfg, conv, get_cur
             elif not conv.is_conversation_owned_by_user(chat_id, "web", browser_id_resolved):
                 return jsonify({'error': 'Unauthorized chat_id'}), 403
             history = conv.get_history(chat_id)
-            history_for_llm = None if rag.is_role_query(query) else history
-            result = rag.answer_query_with_history(query, conversation_history=history_for_llm, return_sources=True)
+            result = rag.answer_query_with_history(query, conversation_history=history, return_sources=True)
             result = ensure_time_ms(result, req_start)
             logger.info(
                 "chat_fallback query=%r chat_id=%s docs=%s retrieval_ms=%s llm_ms=%s",

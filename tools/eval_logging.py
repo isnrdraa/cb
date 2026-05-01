@@ -81,6 +81,10 @@ def _now_iso() -> str:
     return datetime.now(timezone.utc).astimezone().isoformat()
 
 
+def deduplicate_list(items):
+    return list(dict.fromkeys(items))
+
+
 def _normalize_retrieval_fields(log_entry: Dict[str, Any]) -> Dict[str, Any]:
     retrieved_docs = log_entry.get("retrieved_docs") or []
     similarity_scores = log_entry.get("similarity_scores") or []
@@ -109,6 +113,17 @@ def _normalize_retrieval_fields(log_entry: Dict[str, Any]) -> Dict[str, Any]:
     return log_entry
 
 
+def _normalize_ground_truth(ground_truth: Any) -> List[str]:
+    if not isinstance(ground_truth, list):
+        return []
+    cleaned = []
+    for raw_doc in ground_truth:
+        doc_id = _normalize_doc_id(raw_doc)
+        if doc_id is not None:
+            cleaned.append(doc_id)
+    return deduplicate_list(cleaned)
+
+
 def _has_ground_truth(log_entry: Dict[str, Any]) -> bool:
     ground_truth = log_entry.get("ground_truth") or []
     return isinstance(ground_truth, list) and any(_normalize_doc_id(x) for x in ground_truth)
@@ -118,7 +133,7 @@ def _bootstrap_ground_truth(
     log_entry: Dict[str, Any],
     *,
     min_score: float = 0.0,
-    top_k: int = 5,
+    top_k: int = 2,
 ) -> bool:
     if _has_ground_truth(log_entry):
         return False
@@ -132,15 +147,10 @@ def _bootstrap_ground_truth(
         scores = []
 
     ground_truth: List[str] = []
-    seen = set()
     for idx, raw_doc in enumerate(docs):
         doc_id = _normalize_doc_id(raw_doc)
         if doc_id is None:
             continue
-            
-        if doc_id in seen:
-            continue
-        seen.add(doc_id)
 
         score = None
         if idx < len(scores):
@@ -154,6 +164,7 @@ def _bootstrap_ground_truth(
         if top_k and len(ground_truth) >= top_k:
             break
 
+    ground_truth = _normalize_ground_truth(ground_truth)
     if not ground_truth:
         return False
 
@@ -204,6 +215,7 @@ def export_labeled_logs(output_source: Path, logs: List[Dict[str, Any]]) -> List
         if not isinstance(raw_entry, dict):
             continue
         entry = _normalize_retrieval_fields(dict(raw_entry))
+        entry["ground_truth"] = _normalize_ground_truth(entry.get("ground_truth") or [])
         if _has_ground_truth(entry):
             labeled.append(entry)
 
@@ -222,7 +234,9 @@ def sync_labeled_from_logs(all_logs: List[Dict[str, Any]]) -> List[Dict[str, Any
     for raw_entry in all_logs:
         if not isinstance(raw_entry, dict):
             continue
-        prepared_logs.append(_normalize_retrieval_fields(dict(raw_entry)))
+        entry = _normalize_retrieval_fields(dict(raw_entry))
+        entry["ground_truth"] = _normalize_ground_truth(entry.get("ground_truth") or [])
+        prepared_logs.append(entry)
     try:
         return export_labeled_logs(EVAL_LOG_JSON, prepared_logs)
     except Exception as e:
@@ -235,7 +249,7 @@ def prepare_eval_labeled_logs(
     log_path: Path | None = None,
     auto_ground_truth: bool = True,
     min_score: float = 0.0,
-    top_k: int = 5,
+    top_k: int = 2,
     persist_source_updates: bool = True,
 ) -> List[Dict[str, Any]]:
     """
@@ -261,6 +275,7 @@ def prepare_eval_labeled_logs(
         if not isinstance(raw_entry, dict):
             continue
         entry = _normalize_retrieval_fields(dict(raw_entry))
+        entry["ground_truth"] = _normalize_ground_truth(entry.get("ground_truth") or [])
         if auto_ground_truth and _bootstrap_ground_truth(entry, min_score=min_score, top_k=top_k):
             changed = True
         prepared_logs.append(entry)
@@ -308,7 +323,7 @@ def log_eval_event(query: str, result: dict, extra: dict | None = None) -> None:
             "response": (result.get("answer") or "").strip(),
             "retrieved_docs": [
                 _safe_doc_id(d) for d in docs
-            ],  # selalu list[str]
+            ],  
             "similarity_scores": scores,
             "ground_truth": (extra or {}).get("ground_truth", []),
             "latency_ms": result.get("time_ms", 0),
@@ -319,6 +334,12 @@ def log_eval_event(query: str, result: dict, extra: dict | None = None) -> None:
             "status": (extra or {}).get("status", "success"),
             "intent": (extra or {}).get("intent", ""),
         }
+
+        log = _normalize_retrieval_fields(log)
+        log["ground_truth"] = _normalize_ground_truth(log.get("ground_truth") or [])
+        if not _has_ground_truth(log):
+            _bootstrap_ground_truth(log, top_k=2)
+        log["ground_truth"] = _normalize_ground_truth(log.get("ground_truth") or [])
 
         # Baca semua log lama, append yang baru, lalu simpan
         all_logs = _load_all_logs()

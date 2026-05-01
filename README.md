@@ -41,7 +41,14 @@ Project ini mencakup:
 - `pip`
 - opsional:
   - Ollama jika ingin LLM lokal
-  - OpenRouter jika ingin LLM cloud / embedding cloud
+  - api-isnrdra atau OpenRouter jika ingin LLM cloud
+  - OpenRouter jika ingin embedding cloud
+
+Semua kebutuhan Python di project ini sebaiknya dijalankan lewat virtualenv project:
+
+```bash
+source /home/ardiva/chatbot/env/bin/activate
+```
 
 ## Instalasi
 
@@ -82,7 +89,15 @@ Minimal review dan sesuaikan bagian berikut di `.env`:
 
 ```env
 # ============ LLM PROVIDER ============
-LLM_PROVIDER=openrouter
+LLM_PROVIDER=api-isnrdra
+
+# ============ API ISNRDRA ============
+API_ISNRDRA_API_KEY=isi_api_key_kamu
+API_ISNRDRA_BASE_URL=https://api.isnrdra.dev
+API_ISNRDRA_MODEL=gpt-5.4
+API_ISNRDRA_TEMPERATURE=0.15
+API_ISNRDRA_MAX_TOKENS=2048
+API_ISNRDRA_REASONING_EFFORT=medium
 
 # ============ OPENROUTER ============
 OPENROUTER_API_KEY=isi_api_key_kamu
@@ -93,8 +108,8 @@ OPENROUTER_SITE_URL=http://localhost:5000
 OPENROUTER_SITE_NAME=FTI RAG Chatbot
 
 # ============ EMBEDDING ============
-EMBED_PROVIDER=openrouter
-EMBED_MODEL=openai/text-embedding-3-large
+EMBED_PROVIDER=local
+EMBED_MODEL=intfloat/multilingual-e5-small
 
 # ============ DATABASE ============
 DB_HOST=127.0.0.1
@@ -133,6 +148,7 @@ File `.env.example` saat ini sudah mencakup:
 - Telegram bot
 - Gemini
 - Instagram scraper
+- api-isnrdra
 - OpenRouter
 - Ollama
 - embedding
@@ -146,13 +162,26 @@ Kalau kamu hanya ingin menjalankan web chatbot, fokus utamanya:
 
 - `LLM_PROVIDER`
 - `EMBED_PROVIDER`
-- `OPENROUTER_*` atau `GEMINI_*` atau `OLLAMA_*`
+- `EMBED_MODEL`
+- `API_ISNRDRA_*` atau `OPENROUTER_*` atau `GEMINI_*` atau `OLLAMA_*`
 - `DB_*`
 - `ADMIN_USERNAME`
 - `ADMIN_PASSWORD`
 - `FLASK_SECRET_KEY`
 
 ### Opsi Provider
+
+Kalau ingin provider cloud `api-isnrdra`:
+
+```env
+LLM_PROVIDER=api-isnrdra
+API_ISNRDRA_API_KEY=isi_api_key_kamu
+API_ISNRDRA_BASE_URL=https://api.isnrdra.dev
+API_ISNRDRA_MODEL=gpt-5.4
+API_ISNRDRA_TEMPERATURE=0.15
+API_ISNRDRA_MAX_TOKENS=2048
+API_ISNRDRA_REASONING_EFFORT=medium
+```
 
 Kalau ingin LLM lokal lewat Ollama:
 
@@ -164,6 +193,13 @@ OLLAMA_TIMEOUT=300
 OLLAMA_NUM_CTX=2048
 OLLAMA_NUM_PREDICT=384
 OLLAMA_TEMPERATURE=0.4
+```
+
+Kalau ingin embedding lokal:
+
+```env
+EMBED_PROVIDER=local
+EMBED_MODEL=intfloat/multilingual-e5-small
 ```
 
 Kalau ingin Gemini:
@@ -182,7 +218,10 @@ Untuk evaluasi Ragas, `.env.example` juga sudah menyiapkan:
 
 ```env
 RAGAS_JUDGE_MODEL=google/gemini-2.0-flash-001
-RAGAS_EMBED_MODEL=text-embedding-3-small
+RAGAS_PROVIDER=api-isnrdra
+RAGAS_JUDGE_MODEL=gpt-5.4
+RAGAS_EMBED_PROVIDER=local
+RAGAS_EMBED_MODEL=intfloat/multilingual-e5-small
 RAGAS_JSON_MODE=true
 RAGAS_STRICTNESS=1
 RAGAS_MAX_CONTEXTS=8
@@ -493,7 +532,21 @@ Pastikan:
 - `EMBED_PROVIDER=openrouter`
 - `EMBED_MODEL` sesuai model embedding yang tersedia
 
-### 4. Chat jalan tapi jawaban buruk
+Kalau kredit OpenRouter habis, ganti ke:
+
+- `EMBED_PROVIDER=local`
+- `EMBED_MODEL=intfloat/multilingual-e5-small`
+
+### 4. RAGAS provider/model berbeda dengan chatbot
+
+RAGAS punya pengaturan sendiri di halaman `/settings`.
+
+- `RAGAS_PROVIDER`
+- `RAGAS_JUDGE_MODEL`
+- `RAGAS_EMBED_PROVIDER=local`
+- `RAGAS_EMBED_MODEL=intfloat/multilingual-e5-small`
+
+### 5. Chat jalan tapi jawaban buruk
 
 Cek:
 

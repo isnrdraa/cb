@@ -60,6 +60,21 @@ OPENROUTER_MAX_TOKENS = int(os.getenv("OPENROUTER_MAX_TOKENS", "1024"))
 OPENROUTER_SITE_URL = os.getenv("OPENROUTER_SITE_URL", "http://localhost:5000")
 OPENROUTER_SITE_NAME = os.getenv("OPENROUTER_SITE_NAME", "FTI RAG Chatbot")
 
+# API Isnrdra
+API_ISNRDRA_API_KEY = os.getenv("API_ISNRDRA_API_KEY", "").strip()
+API_ISNRDRA_BASE_URL = os.getenv("API_ISNRDRA_BASE_URL", "https://api.isnrdra.dev").rstrip("/")
+API_ISNRDRA_API_URL = f"{API_ISNRDRA_BASE_URL}/v1/chat/completions"
+API_ISNRDRA_MODEL = os.getenv("API_ISNRDRA_MODEL", "gpt-5.4")
+API_ISNRDRA_TEMPERATURE = float(os.getenv("API_ISNRDRA_TEMPERATURE", "0.15"))
+API_ISNRDRA_MAX_TOKENS = int(os.getenv("API_ISNRDRA_MAX_TOKENS", "2048"))
+API_ISNRDRA_REASONING_EFFORT = os.getenv("API_ISNRDRA_REASONING_EFFORT", "medium").strip().lower()
+
+# RAGAS
+RAGAS_PROVIDER = os.getenv("RAGAS_PROVIDER", "api-isnrdra").strip().lower()
+RAGAS_JUDGE_MODEL = os.getenv("RAGAS_JUDGE_MODEL", API_ISNRDRA_MODEL).strip()
+RAGAS_EMBED_PROVIDER = os.getenv("RAGAS_EMBED_PROVIDER", "local").strip().lower()
+RAGAS_EMBED_MODEL = os.getenv("RAGAS_EMBED_MODEL", "intfloat/multilingual-e5-small").strip()
+
 # Retrieval
 TOPK_RETRIEVE = int(os.getenv("TOPK_RETRIEVE", "30"))
 TOPK_RERANK = int(os.getenv("TOPK_RERANK", "5"))
@@ -95,10 +110,13 @@ ATURAN PALING PENTING — WAJIB DIIKUTI:
 
 ATURAN MENJAWAB:
 1. Jawab HANYA berdasarkan informasi dari konteks yang diberikan
-2. Jika istilah berbeda tapi bermaksud sama (misal: "kepanjangan"="singkatan", "prodi"="program studi", "jurusan"="program studi") → tetap jawab jika informasinya ada
-3. Toleran terhadap typo ringan atau ejaan yang mirip (misal "siap dekan fti" kemungkinan maksudnya "siapa dekan fti") dan pilih interpretasi yang paling masuk akal dari konteks pertanyaan
+2. Jika istilah berbeda tapi bermaksud sama (misal: "kepanjangan"="singkatan", "prodi"="program studi", "jurusan"="program studi")
+ → tetap jawab jika informasinya ada
+3. Toleran terhadap typo ringan atau ejaan yang mirip (misal "siap dekan fti" kemungkinan maksudnya "siapa dekan fti") 
+dan pilih interpretasi yang paling masuk akal dari konteks pertanyaan
 4. JANGAN mengarang, berasumsi, atau menambahkan informasi di luar konteks
-5. Jika informasi tidak tersedia dalam konteks → katakan: "Maaf, informasi tersebut belum tersedia dalam database saya. Silakan hubungi FTI UKSW langsung di fti@uksw.edu atau +62 298 321212."
+5. Jika informasi tidak tersedia dalam konteks → katakan: "Maaf, informasi tersebut belum tersedia dalam database saya. 
+Silakan hubungi FTI UKSW langsung di fti@uksw.edu atau +62 298 321212."
 6. Jawaban harus LENGKAP — jangan berhenti di tengah kalimat atau daftar yang belum selesai
 7. Gunakan format yang rapi: poin-poin jika ada daftar, paragraf jika narasi
 8. Gunakan "Kami" saat mewakili FTI/fakultas, "Saya" saat membantu pengguna
@@ -127,8 +145,8 @@ VISI_MISI_PROMPT_TEMPLATE = """Berikut adalah Visi dan Misi resmi FTI UKSW:
 
 ---
 INSTRUKSI:
-- Mulai jawaban LANGSUNG dengan Visi dan Misi, TANPA sapaan atau kalimat pembuka
-- Sebutkan Visi dan Misi FTI UKSW PERSIS seperti yang tertulis di atas
+- Mulai jawaban dengan  sapaan atau kalimat pembuka
+- Sebutkan infromasi seperti Visi dan Misi FTI UKSW PERSIS persis yang tertulis di atas
 - Jangan mengubah, meringkas, atau menghilangkan bagian apapun
 - Tulis selengkap-lengkapnya hingga selesai
 
@@ -148,6 +166,15 @@ def validate_config() -> bool:
     
     if LLM_PROVIDER == "openrouter" and not OPENROUTER_API_KEY:
         errors.append("LLM_PROVIDER=openrouter tapi OPENROUTER_API_KEY tidak diset")
+
+    if LLM_PROVIDER == "api-isnrdra" and not API_ISNRDRA_API_KEY:
+        errors.append("LLM_PROVIDER=api-isnrdra tapi API_ISNRDRA_API_KEY tidak diset")
+
+    if RAGAS_PROVIDER == "api-isnrdra" and not API_ISNRDRA_API_KEY:
+        errors.append("RAGAS_PROVIDER=api-isnrdra tapi API_ISNRDRA_API_KEY tidak diset")
+
+    if RAGAS_PROVIDER == "openrouter" and not OPENROUTER_API_KEY:
+        errors.append("RAGAS_PROVIDER=openrouter tapi OPENROUTER_API_KEY tidak diset")
     
     if EMBED_PROVIDER == "openrouter" and not OPENROUTER_API_KEY:
         errors.append("EMBED_PROVIDER=openrouter tapi OPENROUTER_API_KEY tidak diset")
@@ -182,6 +209,10 @@ def print_config() -> None:
     elif LLM_PROVIDER == "gemini":
         print(f"  Model: {GEMINI_MODEL}")
         print(f"  API Key Set: {'yes' if GEMINI_API_KEY else 'no'}")
+    elif LLM_PROVIDER == "api-isnrdra":
+        print(f"  Model: {API_ISNRDRA_MODEL}")
+        print(f"  API URL: {API_ISNRDRA_API_URL}")
+        print(f"  API Key Set: {'yes' if API_ISNRDRA_API_KEY else 'no'}")
     else:
         print(f"  Model: {OPENROUTER_MODEL}")
         print(f"  API Key Set: {'yes' if OPENROUTER_API_KEY else 'no'}")
@@ -189,6 +220,8 @@ def print_config() -> None:
     print(f"Embedding Provider: {EMBED_PROVIDER}")
     print(f"Embedding Model: {EMBED_MODEL}")
     print(f"Resolved Local Embed Model: {LOCAL_EMBED_MODEL}")
+    print(f"RAGAS Judge: {RAGAS_PROVIDER}/{RAGAS_JUDGE_MODEL}")
+    print(f"RAGAS Embedding: {RAGAS_EMBED_PROVIDER}/{RAGAS_EMBED_MODEL}")
     print()
     print("Retrieval:")
     print(f"  Top-K Retrieve: {TOPK_RETRIEVE}")

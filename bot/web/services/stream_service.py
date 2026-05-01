@@ -63,6 +63,49 @@ def _stream_openrouter(req_lib, cfg, prompt: str, history_for_llm):
             yield text
 
 
+def _stream_api_isnrdra(req_lib, cfg, prompt: str, history_for_llm):
+    headers = {
+        "Authorization": f"Bearer {cfg.API_ISNRDRA_API_KEY}",
+        "Content-Type": "application/json",
+    }
+    payload = {
+        "model": cfg.API_ISNRDRA_MODEL,
+        "messages": _build_openrouter_messages(cfg, history_for_llm, prompt),
+        "temperature": cfg.API_ISNRDRA_TEMPERATURE,
+        "max_tokens": cfg.API_ISNRDRA_MAX_TOKENS,
+        "stream": True,
+    }
+    if cfg.API_ISNRDRA_REASONING_EFFORT:
+        payload["reasoning_effort"] = cfg.API_ISNRDRA_REASONING_EFFORT
+    response = req_lib.post(
+        cfg.API_ISNRDRA_API_URL,
+        headers=headers,
+        json=payload,
+        stream=True,
+        timeout=60,
+    )
+    response.raise_for_status()
+    for line in response.iter_lines():
+        if not line:
+            continue
+        line_text = line.decode("utf-8")
+        if not line_text.startswith("data: "):
+            continue
+        data_str = line_text[6:]
+        if data_str.strip() == "[DONE]":
+            break
+        try:
+            chunk = json.loads(data_str)
+        except json.JSONDecodeError:
+            continue
+        choices = chunk.get("choices") or []
+        if not choices:
+            continue
+        text = choices[0].get("delta", {}).get("content", "")
+        if text:
+            yield text
+
+
 def _stream_gemini(cfg, prompt: str):
     import google.generativeai as genai
 
@@ -138,9 +181,8 @@ def register_stream_route(app, request, jsonify, Response, rag, cfg, conv, is_ra
 
             try:
                 history = conv.get_history(chat_id)
-                disable_history_for_query = rag.is_role_query(query)
-                history_for_llm = [] if disable_history_for_query else history
-                allow_query_cache = (not history) or disable_history_for_query
+                history_for_llm = history
+                allow_query_cache = not history
 
                 if allow_query_cache and rag.QUERY_CACHE is not None:
                     cached = rag.QUERY_CACHE.get(query)
@@ -187,12 +229,14 @@ def register_stream_route(app, request, jsonify, Response, rag, cfg, conv, is_ra
 
                 context = rag.build_context(docs, cfg.MAX_CONTEXT_CHARS)
                 sources = rag.build_sources_list(docs)
-                template = cfg.VISI_MISI_PROMPT_TEMPLATE if rag.is_visi_misi_query(query) else cfg.RAG_PROMPT_TEMPLATE
+                template = rag.select_prompt_template(query, docs)
                 prompt = template.format(context=context, query=query)
 
                 yield _sse({"type": "status", "message": f"Generating via {cfg.LLM_PROVIDER}..."})
 
-                if cfg.LLM_PROVIDER == "openrouter":
+                if cfg.LLM_PROVIDER == "api-isnrdra":
+                    chunks = _stream_api_isnrdra(req_lib, cfg, prompt, history_for_llm)
+                elif cfg.LLM_PROVIDER == "openrouter":
                     chunks = _stream_openrouter(req_lib, cfg, prompt, history_for_llm)
                 elif cfg.LLM_PROVIDER == "gemini":
                     chunks = _stream_gemini(cfg, prompt)

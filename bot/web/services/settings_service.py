@@ -1,5 +1,6 @@
 import json
 import logging
+import os
 from pathlib import Path
 
 from rag import core as rag
@@ -10,6 +11,8 @@ SETTINGS_FILE = Path(__file__).resolve().parents[1] / "settings.json"
 
 
 def get_current_model(cfg):
+    if cfg.LLM_PROVIDER == "api-isnrdra":
+        return cfg.API_ISNRDRA_MODEL
     if cfg.LLM_PROVIDER == "openrouter":
         return cfg.OPENROUTER_MODEL
     if cfg.LLM_PROVIDER == "gemini":
@@ -18,6 +21,8 @@ def get_current_model(cfg):
 
 
 def get_current_model_safe(cfg):
+    if cfg.LLM_PROVIDER == "api-isnrdra":
+        return cfg.API_ISNRDRA_MODEL or "gpt-5.4"
     if cfg.LLM_PROVIDER == "openrouter":
         return cfg.OPENROUTER_MODEL or "google/gemini-2.5-flash-lite"
     if cfg.LLM_PROVIDER == "gemini":
@@ -26,6 +31,8 @@ def get_current_model_safe(cfg):
 
 
 def get_current_temperature(cfg):
+    if cfg.LLM_PROVIDER == "api-isnrdra":
+        return cfg.API_ISNRDRA_TEMPERATURE
     if cfg.LLM_PROVIDER == "openrouter":
         return cfg.OPENROUTER_TEMPERATURE
     if cfg.LLM_PROVIDER == "gemini":
@@ -34,6 +41,8 @@ def get_current_temperature(cfg):
 
 
 def get_current_max_tokens(cfg):
+    if cfg.LLM_PROVIDER == "api-isnrdra":
+        return cfg.API_ISNRDRA_MAX_TOKENS
     if cfg.LLM_PROVIDER == "openrouter":
         return cfg.OPENROUTER_MAX_TOKENS
     if cfg.LLM_PROVIDER == "gemini":
@@ -48,7 +57,9 @@ def apply_settings(cfg, settings: dict) -> None:
     provider = cfg.LLM_PROVIDER
 
     if "model" in settings:
-        if provider == "openrouter":
+        if provider == "api-isnrdra":
+            cfg.API_ISNRDRA_MODEL = settings["model"]
+        elif provider == "openrouter":
             cfg.OPENROUTER_MODEL = settings["model"]
         elif provider == "gemini":
             cfg.GEMINI_MODEL = settings["model"]
@@ -57,7 +68,9 @@ def apply_settings(cfg, settings: dict) -> None:
 
     if "temperature" in settings:
         temperature = float(settings["temperature"])
-        if provider == "openrouter":
+        if provider == "api-isnrdra":
+            cfg.API_ISNRDRA_TEMPERATURE = temperature
+        elif provider == "openrouter":
             cfg.OPENROUTER_TEMPERATURE = temperature
         elif provider == "gemini":
             cfg.GEMINI_TEMPERATURE = temperature
@@ -66,7 +79,9 @@ def apply_settings(cfg, settings: dict) -> None:
 
     if "num_predict" in settings:
         max_tokens = int(settings["num_predict"])
-        if provider == "openrouter":
+        if provider == "api-isnrdra":
+            cfg.API_ISNRDRA_MAX_TOKENS = max_tokens
+        elif provider == "openrouter":
             cfg.OPENROUTER_MAX_TOKENS = max_tokens
         elif provider == "gemini":
             cfg.GEMINI_MAX_TOKENS = max_tokens
@@ -87,6 +102,20 @@ def apply_settings(cfg, settings: dict) -> None:
         semantic_weight = float(settings["semantic_weight"])
         cfg.SEMANTIC_WEIGHT = semantic_weight
         cfg.LEXICAL_WEIGHT = 1.0 - semantic_weight
+
+    if "ragas_provider" in settings:
+        cfg.RAGAS_PROVIDER = settings["ragas_provider"]
+        os.environ["RAGAS_PROVIDER"] = cfg.RAGAS_PROVIDER
+
+    if "ragas_model" in settings:
+        cfg.RAGAS_JUDGE_MODEL = settings["ragas_model"]
+        os.environ["RAGAS_JUDGE_MODEL"] = cfg.RAGAS_JUDGE_MODEL
+
+    # RAGAS embeddings sengaja dipaksa local agar tidak tergantung kredit cloud.
+    cfg.RAGAS_EMBED_PROVIDER = "local"
+    cfg.RAGAS_EMBED_MODEL = cfg.LOCAL_EMBED_MODEL
+    os.environ["RAGAS_EMBED_PROVIDER"] = cfg.RAGAS_EMBED_PROVIDER
+    os.environ["RAGAS_EMBED_MODEL"] = cfg.RAGAS_EMBED_MODEL
 
     if rag.QUERY_CACHE is not None:
         rag.QUERY_CACHE.clear()

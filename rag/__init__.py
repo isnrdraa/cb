@@ -12,8 +12,7 @@ from rag.core import (
     get_corpus_snapshot,
     hybrid_retrieve,
     initialize,
-    is_role_query,
-    is_visi_misi_query,
+    select_prompt_template,
 )
 
 __all__ = [
@@ -25,7 +24,5 @@ __all__ = [
     "get_corpus_snapshot",
     "hybrid_retrieve",
     "initialize",
-    "is_role_query",
-    "is_visi_misi_query",
+    "select_prompt_template",
 ]
-
