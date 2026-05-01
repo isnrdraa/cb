@@ -208,7 +208,7 @@ def lexical_score(doc: Dict, keywords: set) -> float:
 def semantic_search(query: str, top_k: int, corpus_snapshot: List[Dict], index_snapshot: "faiss.Index") -> Dict[int, float]:
     if index_snapshot is None or not corpus_snapshot:
         return {}
-    if cfg.EMBED_PROVIDER != "openrouter" and emb.EMBEDDER is None:
+    if cfg.EMBED_PROVIDER not in ("openrouter", "sumopod") and emb.EMBEDDER is None:
         return {}
 
     query_vec = emb.get_single_embedding(query)
@@ -265,7 +265,7 @@ def hybrid_retrieve(query: str, corpus_snapshot: List[Dict], index_snapshot: "fa
         sem_score = sem_results.get(idx, 0.0)
         lex_score_val = lex_results.get(idx, 0.0)
 
-        sem_norm = (sem_score + 1.0) / 2.0 if sem_score > 0 else 0.0
+        sem_norm = sem_score if sem_score > 0 else 0.0
         lex_norm = lex_score_val / max_lex if max_lex > 0 else 0.0
         final = sem_w * sem_norm + lex_w * lex_norm
 

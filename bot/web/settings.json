@@ -6,7 +6,7 @@
   "num_ctx": 3584,
   "topk_retrieve": 25,
   "topk_rerank": 7,
-  "min_score": 0.2,
+  "min_score": 0.30,
   "max_context": 5500,
   "semantic_weight": 0.7,
   "embed_provider": "sumopod",
