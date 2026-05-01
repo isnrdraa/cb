@@ -1,18 +1,18 @@
 {
   "provider": "sumopod",
-  "model": "nvidia/nemotron-3-nano-30b",
+  "model": "deepseek-v4-flash",
   "temperature": 0.2,
   "num_predict": 2048,
   "num_ctx": 3584,
   "topk_retrieve": 25,
-  "topk_rerank": 7,
-  "min_score": 0.30,
-  "max_context": 5500,
+  "topk_rerank": 5,
+  "min_score": 0.35,
+  "max_context": 3500,
   "semantic_weight": 0.7,
   "embed_provider": "sumopod",
   "embed_model": "text-embedding-3-large",
   "ragas_provider": "sumopod",
-  "ragas_model": "nvidia/nemotron-3-nano-30b",
+  "ragas_model": "gpt-4o-mini",
   "ragas_embed_provider": "sumopod",
   "ragas_embed_model": "text-embedding-3-large"
 }

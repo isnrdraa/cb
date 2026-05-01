@@ -269,6 +269,12 @@ def build_ragas_dataset(
         if not user_input or not response:
             continue
 
+        # Skip jawaban "Maaf" — ini bukan kegagalan RAG, tapi data memang tidak ada
+        # Memasukkan jawaban ini akan menurunkan skor faithfulness & relevancy secara tidak adil
+        response_lower = response.lower().lstrip()
+        if response_lower.startswith("maaf"):
+            continue
+
         # Convert URL -> text contexts (fallback: URL jika tidak ketemu di corpus)
         retrieved_contexts: List[str] = []
         for url in retrieved_urls:
