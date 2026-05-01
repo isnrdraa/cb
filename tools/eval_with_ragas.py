@@ -525,7 +525,7 @@ def main():
     parser.add_argument(
         "--ground-truth-min-score",
         type=float,
-        default=float(os.getenv("RAGAS_AUTO_GT_MIN_SCORE", "0.6")),
+        default=float(os.getenv("RAGAS_AUTO_GT_MIN_SCORE", "0.25")),
         help="Threshold similarity score minimal saat auto ground_truth",
     )
     parser.add_argument(

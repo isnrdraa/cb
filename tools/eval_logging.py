@@ -145,7 +145,7 @@ def _has_ground_truth(log_entry: Dict[str, Any]) -> bool:
 def _bootstrap_ground_truth(
     log_entry: Dict[str, Any],
     *,
-    min_score: float = 0.6,
+    min_score: float = 0.25,
     top_k: int = 3,
 ) -> bool:
     if _has_ground_truth(log_entry):
@@ -267,7 +267,7 @@ def prepare_eval_labeled_logs(
     *,
     log_path: Path | None = None,
     auto_ground_truth: bool = True,
-    min_score: float = 0.6,
+    min_score: float = 0.25,
     top_k: int = 3,
     persist_source_updates: bool = True,
 ) -> List[Dict[str, Any]]:
@@ -357,7 +357,7 @@ def log_eval_event(query: str, result: dict, extra: dict | None = None) -> None:
         log = _normalize_retrieval_fields(log)
         log["ground_truth"] = _normalize_ground_truth(log.get("ground_truth") or [])
         if not _has_ground_truth(log):
-            _bootstrap_ground_truth(log, min_score=0.6, top_k=3)
+            _bootstrap_ground_truth(log, min_score=0.25, top_k=3)
         log["ground_truth"] = _normalize_ground_truth(log.get("ground_truth") or [])
 
         # Baca semua log lama, append yang baru, lalu simpan
