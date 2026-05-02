@@ -2,21 +2,21 @@
 
 const defaultSettings = {
     provider: 'sumopod',
-    model: 'deepseek-v4-flash',
+    model: 'gpt-4o-mini',
     ragas_provider: 'sumopod',
-    ragas_model: 'deepseek-v4-flash',
+    ragas_model: 'gpt-4o-mini',
     embed_provider: 'sumopod',
-    embed_model: 'text-embedding-3-small',
+    embed_model: 'text-embedding-3-large',
     ragas_embed_provider: 'sumopod',
-    ragas_embed_model: 'text-embedding-3-small',
+    ragas_embed_model: 'text-embedding-3-large',
     temperature: 0.2,
     num_predict: 2048,
     num_ctx: 3584,
     topk_retrieve: 25,
-    topk_rerank: 7,
-    min_score: 0.22,
-    max_context: 5500,
-    semantic_weight: 0.65,
+    topk_rerank: 3,
+    min_score: 0.35,
+    max_context: 2500,
+    semantic_weight: 0.7,
 };
 
 const dynamicProviderModels = {};
@@ -193,15 +193,18 @@ const sliderBindings = [
     { slider: 'setting-semantic', display: 'semantic-val' },
 ];
 
-document.addEventListener('DOMContentLoaded', () => {
+document.addEventListener('DOMContentLoaded', async () => {
     setupSliders();
     updateModelOptions(defaultSettings.provider, defaultSettings.model);
     updateRagasModelOptions(defaultSettings.ragas_provider, defaultSettings.ragas_model);
     updateEmbedModelOptions('setting-embed-model', defaultSettings.embed_provider, defaultSettings.embed_model);
     updateEmbedModelOptions('setting-ragas-embed-model', defaultSettings.ragas_embed_provider, defaultSettings.ragas_embed_model);
-    loadProviderModels('api-isnrdra');
-    loadProviderModels('sumopod');
-    loadCurrentConfig();
+    // Tunggu provider models selesai di-fetch sebelum load config dari server
+    await Promise.all([
+        loadProviderModels('api-isnrdra'),
+        loadProviderModels('sumopod'),
+    ]);
+    await loadCurrentConfig();
     loadStats();
 
     // Filter model list saat provider berubah
