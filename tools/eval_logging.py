@@ -340,6 +340,7 @@ def log_eval_event(query: str, result: dict, extra: dict | None = None) -> None:
             "timestamp": datetime.utcnow().isoformat(),
             "query": query,
             "response": (result.get("answer") or "").strip(),
+            "context": (result.get("context") or "").strip(),
             "retrieved_docs": [
                 _safe_doc_id(d) for d in docs
             ],  

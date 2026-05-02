@@ -314,10 +314,10 @@ def register_stream_route(app, request, jsonify, Response, rag, cfg, conv, is_ra
 
                 yield _sse({"type": "sources", "text": sources, "docs_count": len(docs)})
                 yield _sse({"type": "done", "time_ms": total_ms, "retrieval_ms": retrieval_ms, "chat_id": chat_id, "message_id": assistant_message_id})
-                log_eval_event(query, {"answer": full_answer, "retrieved_docs": docs, "time_ms": total_ms, "retrieval_ms": retrieval_ms, "llm_ms": llm_ms}, extra={"ground_truth": ground_truth, "intent": intent, "status": "success"})
+                log_eval_event(query, {"answer": full_answer, "retrieved_docs": docs, "context": context, "time_ms": total_ms, "retrieval_ms": retrieval_ms, "llm_ms": llm_ms}, extra={"ground_truth": ground_truth, "intent": intent, "status": "success"})
             except Exception as exc:
                 logger.error("chat_stream error_category=%s message=%s", type(exc).__name__, exc)
                 yield _sse({"type": "error", "message": str(exc)})
-                log_eval_event(query, {"answer": "", "retrieved_docs": docs, "time_ms": int((time.time() - start_time) * 1000), "retrieval_ms": retrieval_ms, "llm_ms": 0}, extra={"ground_truth": ground_truth, "intent": intent, "status": "error"})
+                log_eval_event(query, {"answer": "", "retrieved_docs": docs, "context": "", "time_ms": int((time.time() - start_time) * 1000), "retrieval_ms": retrieval_ms, "llm_ms": 0}, extra={"ground_truth": ground_truth, "intent": intent, "status": "error"})
 
         return Response(generate(), mimetype="text/event-stream")

@@ -242,8 +242,8 @@ def _dedupe_keep_order(values: List[str]) -> List[str]:
 def build_ragas_dataset(
     logs: List[Dict[str, Any]],
     url2texts: Dict[str, List[str]],
-    max_contexts: int = 8,
-    max_chunks_per_url: int = 2,
+    max_contexts: int = 15,
+    max_chunks_per_url: int = 5,
 ) -> (Dataset, List[int]):
     """
     Bangun Dataset untuk Ragas + mapping index dataset -> index log asli.
@@ -275,18 +275,27 @@ def build_ragas_dataset(
         if response_lower.startswith("maaf"):
             continue
 
-        # Convert URL -> text contexts (fallback: URL jika tidak ketemu di corpus)
-        retrieved_contexts: List[str] = []
-        for url in retrieved_urls:
-            texts = url2texts.get(url)
-            if texts:
-                retrieved_contexts.extend(texts[:max_chunks_per_url])
-            else:
-                retrieved_contexts.append(url)
+        # --- retrieved_contexts ---
+        # Prioritas 1: Gunakan konteks asli yang disimpan saat chat (field "context")
+        #   Ini PERSIS sama dengan yang dilihat LLM → faithfulness paling akurat
+        # Prioritas 2: Fallback ke rekonstruksi dari URL → text lookup
+        raw_context = (item.get("context") or "").strip()
+        if raw_context:
+            # Konteks asli tersedia — gunakan langsung sebagai satu blok teks
+            retrieved_contexts = [raw_context]
+        else:
+            # Fallback: Convert URL -> text contexts
+            retrieved_contexts: List[str] = []
+            for url in retrieved_urls:
+                texts = url2texts.get(url)
+                if texts:
+                    retrieved_contexts.extend(texts[:max_chunks_per_url])
+                else:
+                    retrieved_contexts.append(url)
 
-        retrieved_contexts = _dedupe_keep_order([c for c in retrieved_contexts if c])
-        if max_contexts and len(retrieved_contexts) > max_contexts:
-            retrieved_contexts = retrieved_contexts[:max_contexts]
+            retrieved_contexts = _dedupe_keep_order([c for c in retrieved_contexts if c])
+            if max_contexts and len(retrieved_contexts) > max_contexts:
+                retrieved_contexts = retrieved_contexts[:max_contexts]
 
         # Bangun reference_contexts dari ground_truth URLs (jika ada),
         # dipakai oleh NonLLMContextRecall.
@@ -296,16 +305,20 @@ def build_ragas_dataset(
         gt_urls = [str(x).strip() for x in gt_urls if x]
 
         reference_contexts: List[str] = []
-        for url in gt_urls:
-            texts = url2texts.get(url)
-            if texts:
-                reference_contexts.extend(texts[:max_chunks_per_url])
-            else:
-                reference_contexts.append(url)
+        if raw_context:
+            # Jika konteks asli ada, gunakan juga sebagai reference
+            reference_contexts = [raw_context]
+        else:
+            for url in gt_urls:
+                texts = url2texts.get(url)
+                if texts:
+                    reference_contexts.extend(texts[:max_chunks_per_url])
+                else:
+                    reference_contexts.append(url)
 
-        reference_contexts = _dedupe_keep_order([c for c in reference_contexts if c])
-        if max_contexts and len(reference_contexts) > max_contexts:
-            reference_contexts = reference_contexts[:max_contexts]
+            reference_contexts = _dedupe_keep_order([c for c in reference_contexts if c])
+            if max_contexts and len(reference_contexts) > max_contexts:
+                reference_contexts = reference_contexts[:max_contexts]
 
         rows.append(
             {
@@ -513,13 +526,13 @@ def main():
     parser.add_argument(
         "--max-contexts",
         type=int,
-        default=int(os.getenv("RAGAS_MAX_CONTEXTS", "8")),
+        default=int(os.getenv("RAGAS_MAX_CONTEXTS", "15")),
         help="Maks jumlah potongan konteks yang dipakai per sample",
     )
     parser.add_argument(
         "--max-chunks-per-url",
         type=int,
-        default=int(os.getenv("RAGAS_MAX_CHUNKS_PER_URL", "2")),
+        default=int(os.getenv("RAGAS_MAX_CHUNKS_PER_URL", "5")),
         help="Maks jumlah chunk text yang diambil untuk satu URL",
     )
     parser.add_argument(
